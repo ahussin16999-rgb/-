@@ -353,6 +353,128 @@ async function getDashboardStats() {
 }
 
 // ─────────────────────────────────────────────────────────────
+// INSTALLMENT CONTRACTS
+// ─────────────────────────────────────────────────────────────
+
+async function createInstallmentContract(data) {
+  try {
+    const session = getSession();
+    const ref = 'SAY-' + Date.now().toString().slice(-8);
+    const payload = {
+      user_id:          session?.id || null,
+      car_id:           data.car_id || null,
+      plan_id:          data.plan_id,
+      car_price:        data.car_price,
+      down_pct:         data.down_pct,
+      down_amount:      data.down_amount,
+      financed_amount:  data.financed_amount,
+      annual_rate:      data.annual_rate,
+      total_interest:   data.total_interest,
+      total_amount:     data.total_amount,
+      monthly_amount:   data.monthly_amount,
+      months_count:     data.months_count,
+      customer_name:    data.customer_name,
+      customer_phone:   data.customer_phone,
+      customer_email:   data.customer_email || session?.email || '',
+      customer_city:    data.customer_city || '',
+      national_id:      data.national_id || '',
+      employer:         data.employer || '',
+      salary:           data.salary || null,
+      start_date:       new Date().toISOString().split('T')[0],
+      end_date:         _addMonths(new Date(), data.months_count).toISOString().split('T')[0],
+      ref_number:       ref,
+      status:           'active',
+    };
+    const rows = await _post('installment_contracts', payload);
+    const contract = rows[0];
+
+    // توليد جدول الأقساط تلقائياً عبر الـ function
+    await _rpc('generate_schedule', { p_contract_id: contract.id });
+
+    return { success: true, data: contract, ref };
+  } catch (err) {
+    return { success: false, message: err.message };
+  }
+}
+
+async function getMyContracts() {
+  try {
+    const session = getSession();
+    if (!session) return [];
+    return await _get(
+      'installment_contracts',
+      `user_id=eq.${session.id}&select=*,installment_plans(label)&order=created_at.desc`
+    );
+  } catch { return []; }
+}
+
+async function getContractById(id) {
+  try {
+    const rows = await _get(
+      'installment_contracts',
+      `id=eq.${id}&select=*,installment_plans(label)`
+    );
+    return rows[0] || null;
+  } catch { return null; }
+}
+
+async function getContractSchedule(contractId) {
+  try {
+    return await _get(
+      'installment_schedule',
+      `contract_id=eq.${contractId}&select=*&order=installment_no.asc`
+    );
+  } catch { return []; }
+}
+
+async function markInstallmentPaid(scheduleId, paidAmount) {
+  try {
+    const rows = await _patch('installment_schedule', scheduleId, {
+      status:      'paid',
+      paid_date:   new Date().toISOString().split('T')[0],
+      paid_amount: paidAmount,
+    });
+    // تحديث paid_months في العقد
+    const schedule = rows[0];
+    if (schedule) {
+      const contractRows = await _get('installment_contracts', `id=eq.${schedule.contract_id}&select=paid_months`);
+      if (contractRows[0]) {
+        await _patch('installment_contracts', schedule.contract_id, {
+          paid_months: contractRows[0].paid_months + 1,
+        });
+      }
+    }
+    return { success: true };
+  } catch (err) { return { success: false, message: err.message }; }
+}
+
+async function getAllContracts() {
+  try {
+    return await _get(
+      'installment_contracts',
+      'select=*,users(first_name,last_name,phone),installment_plans(label)&order=created_at.desc'
+    );
+  } catch { return []; }
+}
+
+// ─── RPC helper ─────────────────────────────────────────────
+async function _rpc(fn, params = {}) {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`, {
+    method: 'POST',
+    headers: { ..._h, 'Prefer': 'return=representation' },
+    body: JSON.stringify(params),
+  });
+  if (!r.ok) throw await r.json();
+  return r.json();
+}
+
+function _addMonths(date, months) {
+  const d = new Date(date);
+  d.setMonth(d.getMonth() + months);
+  return d;
+}
+
+// ─────────────────────────────────────────────────────────────
 // HELPERS
 // ─────────────────────────────────────────────────────────────
 

@@ -242,6 +242,7 @@
   </div>
 
   <script src="../js/payment.js"></script>
+  <script src="../js/api.js"></script>
   <script>
     // Read URL params
     const params   = new URLSearchParams(location.search);
@@ -345,10 +346,56 @@
         `سيتواصل معك فريقنا على رقم ${document.getElementById('cashPhone').value} خلال 24 ساعة لتحديد موعد الاستلام.`);
     }
 
-    function submitInstall(e) {
+    async function submitInstall(e) {
       e.preventDefault();
-      showSuccess('تم تقديم طلب التمويل!',
-        `سيتم مراجعة طلبك وإخطارك بالقرار خلال 2-3 أيام عمل. القسط الشهري: ${formatEGP(result.monthly)}`);
+      const btn = e.target.querySelector('button[type=submit]');
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> جاري الحفظ...';
+
+      const plan = PLANS.find(p => p.id === planId);
+      const contractData = {
+        plan_id:         planId,
+        car_price:       price,
+        down_pct:        downPct,
+        down_amount:     result.downAmt,
+        financed_amount: result.financed,
+        annual_rate:     plan.rate * 100,
+        total_interest:  result.totalInterest,
+        total_amount:    result.totalAmount,
+        monthly_amount:  result.monthly,
+        months_count:    result.months,
+        customer_name:   document.getElementById('instName').value.trim(),
+        customer_phone:  document.getElementById('instPhone').value.trim(),
+        customer_city:   '',
+        national_id:     document.getElementById('instNatId').value.trim(),
+        employer:        document.getElementById('instEmployer').value.trim(),
+        salary:          parseInt(document.getElementById('instSalary').value) || null,
+      };
+
+      const res = await createInstallmentContract(contractData);
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fas fa-file-signature"></i> تقديم طلب التمويل';
+
+      if (res.success) {
+        // حفظ الـ contract id للصفحة التالية
+        localStorage.setItem('last_contract_id', res.data.id);
+        showSuccessInstall(res.ref, contractData.customer_name, res.data.id);
+      } else {
+        alert('حدث خطأ: ' + res.message);
+      }
+    }
+
+    function showSuccessInstall(ref, name, contractId) {
+      document.getElementById('successTitle').textContent = 'تم تقديم طلب التمويل!';
+      document.getElementById('successMsg').textContent =
+        `عزيزي ${name}، تم تسجيل عقد الأقساط بنجاح. القسط الشهري: ${formatEGP(result.monthly)} لمدة ${result.months} شهر.`;
+      document.getElementById('successRef').textContent = ref;
+      // تغيير زر العودة ليروح لجدول الأقساط
+      document.querySelector('#successModal .pay-submit-btn').href =
+        `my-installments.html?contract=${contractId}`;
+      document.querySelector('#successModal .pay-submit-btn').textContent = 'عرض جدول أقساطي';
+      document.getElementById('successModal').classList.add('open');
+      document.body.style.overflow = 'hidden';
     }
 
     function showSuccess(title, msg) {

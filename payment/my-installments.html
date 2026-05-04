@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>جدول أقساطي | سيارات</title>
+  <link rel="stylesheet" href="../css/style.css" />
+  <link rel="stylesheet" href="../css/payment.css" />
+  <link rel="stylesheet" href="../css/installments.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+</head>
+<body>
+
+  <nav class="navbar">
+    <div class="container nav-inner">
+      <div class="logo"><a href="../index.html" style="color:inherit;text-decoration:none">🚗 <span>سيارات</span></a></div>
+      <div class="nav-actions">
+        <a href="calculator.html" class="btn btn-outline" style="color:#ccc;border-color:#555">
+          <i class="fas fa-calculator"></i> الحاسبة
+        </a>
+      </div>
+    </div>
+  </nav>
+
+  <div class="pay-page">
+    <div class="container">
+
+      <!-- Header -->
+      <div class="pay-header">
+        <h1><i class="fas fa-calendar-alt"></i> جدول أقساطي</h1>
+        <p>تابع جميع أقساطك ومواعيد السداد والنسب بشكل تفصيلي</p>
+      </div>
+
+      <!-- Contract Selector (لو عنده أكتر من عقد) -->
+      <div class="contract-selector" id="contractSelector" style="display:none">
+        <label><i class="fas fa-file-contract"></i> اختر العقد:</label>
+        <select id="contractSelect" onchange="loadContract(this.value)"></select>
+      </div>
+
+      <!-- No contracts -->
+      <div class="empty-state" id="emptyState" style="display:none">
+        <i class="fas fa-file-invoice"></i>
+        <h3>لا توجد عقود أقساط</h3>
+        <p>لم تقم بأي عملية تقسيط حتى الآن</p>
+        <a href="calculator.html" class="pay-cta-btn" style="max-width:220px;margin:0 auto">
+          <i class="fas fa-calculator"></i> احسب قسطك الآن
+        </a>
+      </div>
+
+      <!-- Contract Overview -->
+      <div id="contractView" style="display:none">
+
+        <!-- KPI Cards -->
+        <div class="inst-kpis" id="instKpis"></div>
+
+        <!-- Progress Bar -->
+        <div class="inst-progress-card" id="instProgress"></div>
+
+        <!-- Rate Breakdown -->
+        <div class="inst-layout">
+
+          <!-- Schedule Table -->
+          <div class="inst-table-wrap">
+            <div class="inst-table-header">
+              <h3><i class="fas fa-table"></i> جدول الأقساط التفصيلي</h3>
+              <div class="inst-filters">
+                <button class="inst-filter-btn active" onclick="filterSchedule('all',this)">الكل</button>
+                <button class="inst-filter-btn" onclick="filterSchedule('pending',this)">قادمة</button>
+                <button class="inst-filter-btn" onclick="filterSchedule('paid',this)">مدفوعة</button>
+                <button class="inst-filter-btn" onclick="filterSchedule('late',this)">متأخرة</button>
+              </div>
+            </div>
+            <div class="table-wrapper">
+              <table class="data-table inst-table">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>تاريخ الاستحقاق</th>
+                    <th>القسط</th>
+                    <th>أصل الدين</th>
+                    <th>الفائدة</th>
+                    <th>الرصيد المتبقي</th>
+                    <th>الحالة</th>
+                  </tr>
+                </thead>
+                <tbody id="scheduleBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Side Panel -->
+          <div class="inst-side">
+
+            <!-- Rate Info -->
+            <div class="inst-card">
+              <div class="inst-card-title"><i class="fas fa-percent"></i> تفاصيل النسب</div>
+              <div id="rateDetails"></div>
+            </div>
+
+            <!-- Amortization Chart -->
+            <div class="inst-card">
+              <div class="inst-card-title"><i class="fas fa-chart-area"></i> توزيع المدفوعات</div>
+              <canvas id="amortChart" width="280" height="200"></canvas>
+              <div class="chart-legend" id="chartLegend"></div>
+            </div>
+
+            <!-- Next Installment -->
+            <div class="inst-card next-inst-card" id="nextInstCard"></div>
+
+          </div>
+        </div>
+
+        <!-- All Plans Comparison -->
+        <div class="inst-card" style="margin-top:24px">
+          <div class="inst-card-title"><i class="fas fa-balance-scale"></i> مقارنة خطط الأقساط — نسب الفائدة</div>
+          <div class="plans-comparison" id="plansComparison"></div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <script src="../js/payment.js"></script>
+  <script src="../js/api.js"></script>
+  <script>
+    let allSchedule = [];
+    let currentContract = null;
+    let allContracts = [];
+
+    // ── Init ─────────────────────────────────────────────────
+    async function init() {
+      // جيب الـ contract id من URL أو localStorage
+      const params     = new URLSearchParams(location.search);
+      const contractId = params.get('contract') || localStorage.getItem('last_contract_id');
+
+      // جيب كل عقود اليوزر
+      allContracts = await getMyContracts();
+
+      if (!allContracts.length) {
+        // لو مفيش عقود — شوف لو في demo mode
+        if (contractId === 'demo') {
+          loadDemo();
+        } else {
+          document.getElementById('emptyState').style.display = '';
+          return;
+        }
+      }
+
+      // لو عنده أكتر من عقد — اعرض selector
+      if (allContracts.length > 1) {
+        const sel = document.getElementById('contractSelect');
+        allContracts.forEach(c => {
+          const o = document.createElement('option');
+          o.value = c.id;
+          o.textContent = `${c.ref_number} — ${c.installment_plans?.label || c.plan_id} — ${c.customer_name}`;
+          sel.appendChild(o);
+        });
+        document.getElementById('contractSelector').style.display = '';
+      }
+
+      // حدد العقد المطلوب
+      const target = contractId
+        ? allContracts.find(c => c.id == contractId) || allContracts[0]
+        : allContracts[0];
+
+      await loadContract(target.id);
+    }
+
+    async function loadContract(id) {
+      document.getElementById('contractView').style.display = 'none';
+
+      // جيب العقد والجدول من Supabase
+      const [contract, schedule] = await Promise.all([
+        getContractById(id),
+        getContractSchedule(id),
+      ]);
+
+      if (!contract) { document.getElementById('emptyState').style.display = ''; return; }
+
+      currentContract = contract;
+
+      // لو الجدول فارغ (لم يُولَّد بعد) — ولّده محلياً
+      allSchedule = schedule.length ? _mapSchedule(schedule) : _generateLocalSchedule(contract);
+
+      renderAll(contract);
+    }
+
+    // تحويل بيانات Supabase لنفس شكل الـ local schedule
+    function _mapSchedule(rows) {
+      return rows.map(r => ({
+        no:        r.installment_no,
+        due_date:  new Date(r.due_date),
+        amount:    r.amount,
+        principal: r.principal,
+        interest:  r.interest,
+        balance:   r.balance,
+        status:    r.status,
+        id:        r.id,
+        paid_date: r.paid_date,
+      }));
+    }
+
+    // توليد محلي كـ fallback
+    function _generateLocalSchedule(c) {
+      const rows = [];
+      const monthly   = c.monthly_amount;
+      const interest  = c.total_interest / c.months_count;
+      const principal = monthly - interest;
+      let balance     = c.financed_amount;
+      const start     = new Date(c.start_date || new Date());
+
+      for (let i = 1; i <= c.months_count; i++) {
+        const due = new Date(start);
+        due.setMonth(due.getMonth() + i);
+        balance -= principal;
+        let status = 'pending';
+        if (i <= (c.paid_months || 0)) status = 'paid';
+        else if (due < new Date())     status = 'late';
+        rows.push({ no: i, due_date: due, amount: monthly, principal, interest, balance: Math.max(balance, 0), status });
+      }
+      return rows;
+    }
+
+    // Demo fallback (بدون Supabase)
+    function loadDemo() {
+      currentContract = {
+        id: 0, ref_number: 'SAY-DEMO0001',
+        customer_name: 'أحمد محمد', customer_phone: '01012345678',
+        plan_id: '36m', installment_plans: { label: '3 سنوات' },
+        car_price: 850000, down_pct: 20, down_amount: 170000,
+        financed_amount: 680000, annual_rate: 16,
+        total_interest: 108800, total_amount: 958800,
+        monthly_amount: 21911, months_count: 36,
+        paid_months: 8, status: 'active', start_date: '2024-01-01',
+      };
+      allSchedule = _generateLocalSchedule(currentContract);
+      renderAll(currentContract);
+    }
+
+    function renderAll(contract) {
+      allSchedule = allSchedule.length ? allSchedule : _generateLocalSchedule(contract);
+      renderKPIs(contract);
+      renderProgress(contract);
+      renderSchedule(allSchedule);
+      renderRateDetails(contract);
+      renderAmortChart(contract);
+      renderNextInstallment(allSchedule);
+      renderPlansComparison(contract.car_price, contract.down_pct);
+      document.getElementById('contractView').style.display = '';
+    }
+
+    // ── KPIs ────────────────────────────────────────────────
+    function renderKPIs(c) {
+      const paidCount = allSchedule.filter(r => r.status === 'paid').length;
+      const paidAmt   = paidCount * c.monthly_amount;
+      const remAmt    = c.total_amount - paidAmt;
+      const kpis = [
+        { label:'إجمالي العقد',      val: formatEGP(c.total_amount),    icon:'fa-file-invoice-dollar', color:'#1d1d1d' },
+        { label:'إجمالي الفائدة',    val: formatEGP(c.total_interest),  icon:'fa-percent',             color:'#e63946' },
+        { label:'المدفوع حتى الآن',  val: formatEGP(paidAmt),           icon:'fa-check-circle',        color:'#2a9d8f' },
+        { label:'المتبقي',           val: formatEGP(remAmt),            icon:'fa-hourglass-half',      color:'#f4a261' },
+        { label:'القسط الشهري',      val: formatEGP(c.monthly_amount),  icon:'fa-calendar-check',      color:'#457b9d' },
+        { label:'الأقساط المتبقية',  val: (c.months_count - paidCount) + ' قسط', icon:'fa-list-ol', color:'#6a4c93' },
+      ];
+      document.getElementById('instKpis').innerHTML = kpis.map(k => `
+        <div class="inst-kpi">
+          <div class="inst-kpi-icon" style="color:${k.color}"><i class="fas ${k.icon}"></i></div>
+          <div class="inst-kpi-val" style="color:${k.color}">${k.val}</div>
+          <div class="inst-kpi-label">${k.label}</div>
+        </div>
+      `).join('');
+    }
+
+    // ── Progress ────────────────────────────────────────────
+    function renderProgress(c) {
+      const paidCount = allSchedule.filter(r => r.status === 'paid').length;
+      const pct = Math.round((paidCount / c.months_count) * 100);
+      document.getElementById('instProgress').innerHTML = `
+        <div class="progress-header">
+          <span><i class="fas fa-tasks"></i> تقدم السداد — رقم العقد: <strong>${c.ref_number}</strong></span>
+          <span><strong>${paidCount}</strong> من <strong>${c.months_count}</strong> قسط — <strong>${pct}%</strong></span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" style="width:${Math.max(pct,3)}%">
+            <span>${pct}%</span>
+          </div>
+        </div>
+        <div class="progress-labels">
+          <span style="color:#2a9d8f"><i class="fas fa-check"></i> مدفوع: ${formatEGP(paidCount * c.monthly_amount)}</span>
+          <span style="color:#f4a261"><i class="fas fa-clock"></i> متبقي: ${formatEGP(c.total_amount - paidCount * c.monthly_amount)}</span>
+        </div>
+      `;
+    }
+
+    // ── Schedule Table ───────────────────────────────────────
+    function filterSchedule(status, btn) {
+      document.querySelectorAll('.inst-filter-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const filtered = status === 'all' ? allSchedule : allSchedule.filter(r => r.status === status);
+      renderSchedule(filtered);
+    }
+
+    function renderSchedule(rows) {
+      const statusMap = {
+        paid:    { label:'مدفوع',   cls:'badge-new' },
+        pending: { label:'قادم',    cls:'badge-pending' },
+        late:    { label:'متأخر',   cls:'badge-late' },
+        partial: { label:'جزئي',    cls:'badge-used' },
+      };
+      document.getElementById('scheduleBody').innerHTML = rows.map(r => {
+        const s = statusMap[r.status] || statusMap.pending;
+        const isNext = r.status === 'pending' && rows.filter(x=>x.status==='pending')[0]?.no === r.no;
+        return `
+          <tr class="${r.status === 'late' ? 'late-row' : ''} ${isNext ? 'next-row' : ''}">
+            <td>${r.no} ${isNext ? '<span class="next-badge">التالي</span>' : ''}</td>
+            <td>${r.due_date.toLocaleDateString('ar-EG',{year:'numeric',month:'long',day:'numeric'})}</td>
+            <td><strong>${formatEGP(r.amount)}</strong></td>
+            <td>${formatEGP(r.principal)}</td>
+            <td style="color:#e63946">${formatEGP(r.interest)}</td>
+            <td>${formatEGP(r.balance)}</td>
+            <td><span class="car-badge ${s.cls}">${s.label}</span></td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // ── Rate Details ─────────────────────────────────────────
+    function renderRateDetails(c) {
+      const monthlyRate = (c.annual_rate / 12).toFixed(2);
+      const totalPct    = ((c.total_interest / c.financed_amount) * 100).toFixed(1);
+      document.getElementById('rateDetails').innerHTML = `
+        <div class="rate-row"><span>نسبة الفائدة السنوية</span><strong class="rate-val">${c.annual_rate}%</strong></div>
+        <div class="rate-row"><span>نسبة الفائدة الشهرية</span><strong class="rate-val">${monthlyRate}%</strong></div>
+        <div class="rate-row"><span>إجمالي نسبة الفائدة</span><strong class="rate-val">${totalPct}%</strong></div>
+        <div class="rate-row"><span>المبلغ الممول</span><strong>${formatEGP(c.financed_amount)}</strong></div>
+        <div class="rate-row"><span>إجمالي الفائدة</span><strong style="color:#e63946">${formatEGP(c.total_interest)}</strong></div>
+        <div class="rate-row"><span>نسبة المقدم</span><strong>${c.down_pct}%</strong></div>
+        <div class="rate-row"><span>مدة التمويل</span><strong>${c.months_count} شهر</strong></div>
+        <div class="rate-row highlight-row"><span>القسط الشهري</span><strong style="color:#e63946;font-size:1.1rem">${formatEGP(c.monthly_amount)}</strong></div>
+      `;
+    }
+
+    // ── Amortization Chart (Canvas) ──────────────────────────
+    function renderAmortChart(c) {
+      const canvas = document.getElementById('amortChart');
+      const ctx    = canvas.getContext('2d');
+      const W = 280, H = 200;
+      ctx.clearRect(0, 0, W, H);
+
+      const principal = c.financed_amount;
+      const interest  = c.total_interest;
+      const down      = c.down_amount;
+      const total     = c.total_amount;
+
+      const slices = [
+        { val: down,      color: '#2a9d8f', label: 'المقدم' },
+        { val: principal, color: '#457b9d', label: 'أصل الدين' },
+        { val: interest,  color: '#e63946', label: 'الفائدة' },
+      ];
+
+      let angle = -Math.PI / 2;
+      const cx = 90, cy = 100, r = 75, inner = 45;
+      slices.forEach(s => {
+        const slice = (s.val / total) * 2 * Math.PI;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.arc(cx, cy, r, angle, angle + slice);
+        ctx.closePath();
+        ctx.fillStyle = s.color;
+        ctx.fill();
+        angle += slice;
+      });
+      ctx.beginPath();
+      ctx.arc(cx, cy, inner, 0, 2 * Math.PI);
+      ctx.fillStyle = '#fff';
+      ctx.fill();
+      ctx.fillStyle = '#1d1d1d';
+      ctx.font = 'bold 13px Segoe UI';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(formatEGP(total), cx, cy);
+
+      document.getElementById('chartLegend').innerHTML = slices.map(s => `
+        <div class="legend-item">
+          <span style="background:${s.color}"></span>
+          ${s.label}: ${((s.val/total)*100).toFixed(1)}%
+        </div>
+      `).join('');
+    }
+
+    // ── Next Installment ─────────────────────────────────────
+    function renderNextInstallment(schedule) {
+      const next = schedule.find(r => r.status === 'pending');
+      if (!next) { document.getElementById('nextInstCard').innerHTML = '<p style="text-align:center;color:#2a9d8f;padding:20px"><i class="fas fa-check-circle" style="font-size:2rem"></i><br>تم سداد جميع الأقساط!</p>'; return; }
+      const days = Math.ceil((next.due_date - new Date()) / 86400000);
+      const urgency = days <= 3 ? 'urgent' : days <= 7 ? 'soon' : 'normal';
+      document.getElementById('nextInstCard').innerHTML = `
+        <div class="inst-card-title"><i class="fas fa-bell"></i> القسط القادم</div>
+        <div class="next-inst-body ${urgency}">
+          <div class="next-inst-no">قسط رقم ${next.no}</div>
+          <div class="next-inst-date">${next.due_date.toLocaleDateString('ar-EG',{year:'numeric',month:'long',day:'numeric'})}</div>
+          <div class="next-inst-amount">${formatEGP(next.amount)}</div>
+          <div class="next-inst-days ${urgency}">
+            ${days === 0 ? '⚠️ اليوم!' : days < 0 ? `⛔ متأخر ${Math.abs(days)} يوم` : `⏰ بعد ${days} يوم`}
+          </div>
+          <div class="next-inst-hint">
+            <i class="fas fa-whatsapp" style="color:#25d366"></i>
+            ستصلك رسالة تذكير على واتساب قبل 7 أيام ويوم واحد
+          </div>
+        </div>
+      `;
+    }
+
+    // ── Plans Comparison ─────────────────────────────────────
+    function renderPlansComparison(price, downPct) {
+      document.getElementById('plansComparison').innerHTML = `
+        <div class="table-wrapper">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>الخطة</th>
+                <th>المدة</th>
+                <th>نسبة الفائدة السنوية</th>
+                <th>نسبة الفائدة الشهرية</th>
+                <th>إجمالي الفائدة</th>
+                <th>القسط الشهري</th>
+                <th>الإجمالي</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${PLANS.map(p => {
+                const r = calcInstallment(price, downPct, p.id);
+                const isCash = p.id === 'cash';
+                const monthlyRate = isCash ? '—' : (p.rate / 12 * 100).toFixed(2) + '%';
+                return `
+                  <tr class="${p.id === currentContract.plan_id ? 'active-row' : ''}">
+                    <td><strong>${p.label}</strong> ${p.id === currentContract.plan_id ? '<span class="next-badge">خطتك</span>' : ''}</td>
+                    <td>${isCash ? 'فوري' : p.months + ' شهر'}</td>
+                    <td>${isCash ? '<span style="color:#2a9d8f">خصم 5%</span>' : `<strong style="color:#e63946">${(p.rate*100).toFixed(0)}%</strong>`}</td>
+                    <td>${monthlyRate}</td>
+                    <td>${isCash ? `<span style="color:#2a9d8f">- ${formatEGP(r.discount)}</span>` : `<span style="color:#e63946">${formatEGP(r.totalInterest)}</span>`}</td>
+                    <td>${isCash ? '—' : formatEGP(r.monthly)}</td>
+                    <td><strong>${formatEGP(r.totalAmount)}</strong></td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    // ── Init ─────────────────────────────────────────────────
+    init();
+  </script>
+</body>
+</html>
