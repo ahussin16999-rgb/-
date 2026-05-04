@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>إنشاء حساب | سيارات</title>
+  <link rel="stylesheet" href="../css/auth.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+</head>
+<body>
+  <div class="auth-card auth-card-reg">
+
+    <!-- Left Form -->
+    <div class="auth-form-side">
+      <div class="auth-form-wrap">
+        <h1 class="auth-title">إنشاء حساب جديد</h1>
+
+        <!-- Role Toggle -->
+        <div class="role-toggle">
+          <button type="button" class="role-btn active" id="btnTrader"  onclick="setRole('trader')">
+            <i class="fas fa-store"></i> تاجر
+          </button>
+          <button type="button" class="role-btn" id="btnBuyer" onclick="setRole('buyer')">
+            <i class="fas fa-user"></i> مشتري
+          </button>
+        </div>
+        <p class="role-hint" id="roleHint">تاجر: يمكنك نشر إعلانات بيع السيارات وإدارتها</p>
+
+        <div id="regError" class="auth-alert" style="display:none"></div>
+
+        <form id="regForm" onsubmit="handleRegister(event)">
+          <input type="hidden" id="regRole" value="trader" />
+
+          <div class="name-row">
+            <div class="input-group">
+              <i class="fas fa-user"></i>
+              <input type="text" id="regFirstName" placeholder="الاسم الأول" required />
+            </div>
+            <div class="input-group">
+              <i class="fas fa-user"></i>
+              <input type="text" id="regLastName" placeholder="الاسم الأخير" required />
+            </div>
+          </div>
+
+          <div class="input-group">
+            <i class="fas fa-envelope"></i>
+            <input type="email" id="regEmail" placeholder="البريد الإلكتروني" required />
+          </div>
+
+          <div class="input-group">
+            <i class="fas fa-phone"></i>
+            <input type="tel" id="regPhone" placeholder="رقم الهاتف" required />
+          </div>
+
+          <!-- Trader-only fields -->
+          <div id="traderFields">
+            <div class="input-group">
+              <i class="fas fa-store"></i>
+              <input type="text" id="regShopName" placeholder="اسم المعرض / الشركة" />
+            </div>
+            <div class="input-group">
+              <i class="fas fa-map-marker-alt"></i>
+              <select id="regCity">
+                <option value="">المدينة / المنطقة</option>
+                <option>القاهرة</option><option>الجيزة</option><option>الإسكندرية</option>
+                <option>المنصورة</option><option>أسيوط</option><option>الرياض</option>
+                <option>جدة</option><option>دبي</option><option>الكويت</option><option>أخرى</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="input-group">
+            <i class="fas fa-lock"></i>
+            <input type="password" id="regPassword" placeholder="كلمة المرور" required minlength="6" />
+            <button type="button" class="eye-btn" onclick="togglePass('regPassword', this)">
+              <i class="fas fa-eye"></i>
+            </button>
+          </div>
+
+          <div class="input-group">
+            <i class="fas fa-lock"></i>
+            <input type="password" id="regConfirm" placeholder="تأكيد كلمة المرور" required />
+            <button type="button" class="eye-btn" onclick="togglePass('regConfirm', this)">
+              <i class="fas fa-eye"></i>
+            </button>
+          </div>
+
+          <label class="terms-check">
+            <input type="checkbox" id="regTerms" required />
+            أوافق على <a href="#">الشروط والأحكام</a>
+          </label>
+
+          <button type="submit" class="auth-btn">إنشاء الحساب</button>
+        </form>
+
+        <p class="auth-switch">لديك حساب بالفعل؟ <a href="login.html">تسجيل الدخول</a></p>
+      </div>
+    </div>
+
+    <!-- Right Panel -->
+    <div class="auth-panel">
+      <div class="panel-content">
+        <div class="panel-logo">🚗</div>
+        <h2>مرحباً بعودتك!</h2>
+        <p>لديك حساب بالفعل؟</p>
+        <a href="login.html" class="panel-btn">تسجيل الدخول</a>
+      </div>
+    </div>
+
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script>
+    function setRole(role) {
+      document.getElementById('regRole').value = role;
+      document.getElementById('btnTrader').classList.toggle('active', role === 'trader');
+      document.getElementById('btnBuyer').classList.toggle('active',  role === 'buyer');
+      document.getElementById('traderFields').style.display = role === 'trader' ? '' : 'none';
+      document.getElementById('roleHint').textContent = role === 'trader'
+        ? 'تاجر: يمكنك نشر إعلانات بيع السيارات وإدارتها'
+        : 'مشتري: تصفح الإعلانات وتواصل مع التجار بسهولة';
+    }
+
+    async function handleRegister(e) {
+      e.preventDefault();
+      const pass    = document.getElementById('regPassword').value;
+      const confirm = document.getElementById('regConfirm').value;
+      if (pass !== confirm) { showError('regError', 'كلمتا المرور غير متطابقتين'); return; }
+
+      const btn = e.target.querySelector('button[type=submit]');
+      btn.disabled = true; btn.textContent = 'جاري الإنشاء...';
+
+      const result = await registerUser({
+        firstName: document.getElementById('regFirstName').value.trim(),
+        lastName:  document.getElementById('regLastName').value.trim(),
+        email:     document.getElementById('regEmail').value.trim(),
+        phone:     document.getElementById('regPhone').value.trim(),
+        role:      document.getElementById('regRole').value,
+        shopName:  document.getElementById('regShopName')?.value.trim() || '',
+        city:      document.getElementById('regCity')?.value || '',
+        password:  pass,
+      });
+
+      btn.disabled = false; btn.textContent = 'إنشاء الحساب';
+      if (result.success) {
+        window.location.href = '../index.html';
+      } else {
+        showError('regError', result.message);
+      }
+    }
+
+    function showError(id, msg) {
+      const el = document.getElementById(id);
+      el.textContent = msg; el.style.display = 'block';
+      setTimeout(() => el.style.display = 'none', 4000);
+    }
+    function togglePass(inputId, btn) {
+      const input = document.getElementById(inputId);
+      const icon  = btn.querySelector('i');
+      input.type  = input.type === 'password' ? 'text' : 'password';
+      icon.classList.toggle('fa-eye'); icon.classList.toggle('fa-eye-slash');
+    }
+  </script>
+</body>
+</html>

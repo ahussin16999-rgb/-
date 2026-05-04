@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>إدارة السيارات | سيارات</title>
+  <link rel="stylesheet" href="../css/admin.css" />
+  <link rel="stylesheet" href="../css/admin-panel.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+</head>
+<body class="ap-body">
+  <aside class="ap-sidebar" id="adminNav"></aside>
+  <div class="ap-main">
+    <header class="ap-topbar">
+      <button class="ap-menu-btn" id="menuBtn"><i class="fas fa-bars"></i></button>
+      <h1 class="ap-page-title">إدارة السيارات</h1>
+      <div class="ap-topbar-right">
+        <button class="btn btn-primary" onclick="openAddModal()"><i class="fas fa-plus"></i> إضافة سيارة</button>
+      </div>
+    </header>
+
+    <div class="ap-content">
+      <!-- Filters -->
+      <div class="ap-filters">
+        <input type="text" id="searchInput" placeholder="🔍 بحث بالاسم أو الماركة أو المدينة..." oninput="renderTable()" />
+        <select id="filterType" onchange="renderTable()">
+          <option value="">كل الحالات</option>
+          <option value="new">جديدة</option>
+          <option value="used">مستعملة</option>
+        </select>
+        <select id="filterCountry" onchange="renderTable()">
+          <option value="">كل الدول</option>
+        </select>
+        <button class="btn btn-outline" style="color:#e63946;border-color:#e63946" onclick="confirmClearAll()">
+          <i class="fas fa-trash"></i> حذف الكل
+        </button>
+        <button class="btn btn-outline" style="color:#333;border-color:#ccc" onclick="exportCSV()">
+          <i class="fas fa-download"></i> CSV
+        </button>
+      </div>
+
+      <!-- Summary -->
+      <div class="mini-stats" id="miniStats"></div>
+
+      <!-- Table -->
+      <div class="admin-card">
+        <div class="table-wrapper">
+          <table class="data-table">
+            <thead><tr>
+              <th>#</th><th>السيارة</th><th>الماركة</th><th>الحالة</th>
+              <th>السنة</th><th>الكم</th><th>الوقود</th>
+              <th>السعر</th><th>الدولة</th><th>المدينة</th><th>إجراءات</th>
+            </tr></thead>
+            <tbody id="tableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add / Edit Modal -->
+  <div class="modal" id="carModal">
+    <div class="modal-content" style="max-width:720px">
+      <button class="modal-close" onclick="closeCarModal()"><i class="fas fa-times"></i></button>
+      <h3 class="modal-heading" id="modalHeading">إضافة سيارة جديدة</h3>
+      <form id="carForm" onsubmit="submitCar(event)">
+        <input type="hidden" id="carId" />
+        <div class="form-section-title">البيانات الأساسية</div>
+        <div class="form-grid">
+          <div class="form-group"><label>العنوان *</label><input type="text" id="fTitle" required placeholder="تويوتا كامري 2024" /></div>
+          <div class="form-group">
+            <label>الماركة *</label>
+            <select id="fBrand" required>
+              <option value="">اختر</option>
+              <option>تويوتا</option><option>هيونداي</option><option>كيا</option>
+              <option>BMW</option><option>مرسيدس</option><option>نيسان</option>
+              <option>هوندا</option><option>شيفروليه</option><option>فورد</option>
+              <option>فولكس واجن</option><option>أودي</option><option>لكزس</option>
+              <option>جيب</option><option>ميتسوبيشي</option><option>سوزوكي</option><option>أخرى</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>الحالة *</label>
+            <select id="fType" required>
+              <option value="">اختر</option>
+              <option value="new">جديدة</option>
+              <option value="used">مستعملة</option>
+            </select>
+          </div>
+          <div class="form-group"><label>السنة *</label><input type="number" id="fYear" min="1990" max="2026" required /></div>
+        </div>
+        <div class="form-section-title">المواصفات</div>
+        <div class="form-grid">
+          <div class="form-group"><label>الكيلومترات *</label><input type="number" id="fKm" min="0" required /></div>
+          <div class="form-group">
+            <label>الوقود *</label>
+            <select id="fFuel" required>
+              <option value="">اختر</option>
+              <option>بنزين</option><option>ديزل</option><option>كهربائي</option><option>هجين</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>ناقل الحركة *</label>
+            <select id="fGear" required>
+              <option value="">اختر</option>
+              <option>أوتوماتيك</option><option>مانيوال</option>
+            </select>
+          </div>
+          <div class="form-group"><label>المحرك</label><input type="text" id="fEngine" placeholder="2.5L" /></div>
+          <div class="form-group"><label>اللون</label><input type="text" id="fColor" placeholder="أبيض" /></div>
+          <div class="form-group">
+            <label>الأيقونة</label>
+            <select id="fEmoji">
+              <option value="🚗">🚗 سيارة</option><option value="🚙">🚙 SUV</option>
+              <option value="🏎️">🏎️ رياضية</option><option value="🚐">🚐 ميني باص</option>
+              <option value="🚚">🚚 شاحنة</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-section-title">السعر والموقع</div>
+        <div class="form-grid">
+          <div class="form-group"><label>السعر *</label><input type="text" id="fPrice" required placeholder="850,000 ج.م" /></div>
+          <div class="form-group">
+            <label>الدولة *</label>
+            <select id="fCountry" required>
+              <option value="">اختر</option>
+              <option>مصر</option><option>السعودية</option><option>الإمارات</option>
+              <option>الكويت</option><option>قطر</option><option>البحرين</option>
+              <option>عُمان</option><option>الأردن</option><option>لبنان</option>
+              <option>المغرب</option><option>تونس</option><option>الجزائر</option>
+            </select>
+          </div>
+          <div class="form-group"><label>المدينة *</label><input type="text" id="fCity" required /></div>
+        </div>
+        <div class="form-group full-width" style="margin-top:8px">
+          <label>الوصف *</label>
+          <textarea id="fDesc" rows="3" required></textarea>
+        </div>
+        <div class="form-actions">
+          <button type="button" class="btn btn-outline" style="color:#555;border-color:#ccc" onclick="closeCarModal()">إلغاء</button>
+          <button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> حفظ</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Delete Confirm Modal -->
+  <div class="modal" id="delModal">
+    <div class="modal-content" style="max-width:400px;text-align:center">
+      <div style="font-size:3rem;margin-bottom:12px">🗑️</div>
+      <h3 style="margin-bottom:8px">تأكيد الحذف</h3>
+      <p style="color:#888;margin-bottom:24px">هل أنت متأكد من حذف هذا الإعلان؟ لا يمكن التراجع.</p>
+      <div style="display:flex;gap:12px;justify-content:center">
+        <button class="btn btn-outline" style="color:#555;border-color:#ccc" onclick="closeDelModal()">إلغاء</button>
+        <button class="btn btn-primary" id="confirmDelBtn">حذف</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="../js/db.js"></script>
+  <script src="_nav.js"></script>
+  <script>
+    let pendingDeleteId = null;
+
+    function buildCountryFilter() {
+      const countries = [...new Set(getCars().map(c => c.country))];
+      const sel = document.getElementById('filterCountry');
+      countries.forEach(c => {
+        const o = document.createElement('option');
+        o.value = o.textContent = c;
+        sel.appendChild(o);
+      });
+    }
+
+    function renderMiniStats() {
+      const cars = getCars();
+      document.getElementById('miniStats').innerHTML = `
+        <div class="ms-item"><i class="fas fa-car"></i> ${cars.length} إعلان</div>
+        <div class="ms-item" style="color:#2a9d8f"><i class="fas fa-star"></i> ${cars.filter(c=>c.type==='new').length} جديدة</div>
+        <div class="ms-item" style="color:#f4a261"><i class="fas fa-history"></i> ${cars.filter(c=>c.type==='used').length} مستعملة</div>
+        <div class="ms-item" style="color:#457b9d"><i class="fas fa-globe"></i> ${new Set(cars.map(c=>c.country)).size} دول</div>
+      `;
+    }
+
+    function renderTable() {
+      const q       = document.getElementById('searchInput').value.toLowerCase();
+      const type    = document.getElementById('filterType').value;
+      const country = document.getElementById('filterCountry').value;
+      let cars = getCars();
+      if (q)       cars = cars.filter(c => (c.title+c.brand+c.city).toLowerCase().includes(q));
+      if (type)    cars = cars.filter(c => c.type === type);
+      if (country) cars = cars.filter(c => c.country === country);
+
+      const tbody = document.getElementById('tableBody');
+      if (!cars.length) {
+        tbody.innerHTML = '<tr><td colspan="11" style="text-align:center;padding:30px;color:#888">لا توجد نتائج</td></tr>';
+        return;
+      }
+      tbody.innerHTML = cars.map((c, i) => `
+        <tr>
+          <td>${i+1}</td>
+          <td><strong>${c.emoji||'🚗'} ${c.title}</strong></td>
+          <td>${c.brand}</td>
+          <td><span class="car-badge ${c.type==='new'?'badge-new':'badge-used'}">${c.type==='new'?'جديدة':'مستعملة'}</span></td>
+          <td>${c.year}</td>
+          <td>${Number(c.km).toLocaleString()} كم</td>
+          <td>${c.fuel}</td>
+          <td style="color:#e63946;font-weight:700">${c.price}</td>
+          <td>${c.country}</td>
+          <td>${c.city}</td>
+          <td>
+            <div style="display:flex;gap:6px">
+              <button class="action-btn edit-btn" onclick="openEditModal(${c.id})" title="تعديل"><i class="fas fa-edit"></i></button>
+              <button class="action-btn del-btn"  onclick="openDelModal(${c.id})"  title="حذف"><i class="fas fa-trash"></i></button>
+            </div>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function openAddModal() {
+      document.getElementById('modalHeading').textContent = 'إضافة سيارة جديدة';
+      document.getElementById('carId').value = '';
+      document.getElementById('carForm').reset();
+      document.getElementById('carModal').classList.add('open');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function openEditModal(id) {
+      const c = getCars().find(x => x.id === id);
+      if (!c) return;
+      document.getElementById('modalHeading').textContent = 'تعديل بيانات السيارة';
+      document.getElementById('carId').value  = c.id;
+      document.getElementById('fTitle').value = c.title;
+      document.getElementById('fBrand').value = c.brand;
+      document.getElementById('fType').value  = c.type;
+      document.getElementById('fYear').value  = c.year;
+      document.getElementById('fKm').value    = c.km;
+      document.getElementById('fFuel').value  = c.fuel;
+      document.getElementById('fGear').value  = c.gear;
+      document.getElementById('fEngine').value= c.engine;
+      document.getElementById('fColor').value = c.color;
+      document.getElementById('fEmoji').value = c.emoji;
+      document.getElementById('fPrice').value = c.price;
+      document.getElementById('fCountry').value = c.country;
+      document.getElementById('fCity').value  = c.city;
+      document.getElementById('fDesc').value  = c.desc;
+      document.getElementById('carModal').classList.add('open');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function closeCarModal() {
+      document.getElementById('carModal').classList.remove('open');
+      document.body.style.overflow = '';
+    }
+
+    function submitCar(e) {
+      e.preventDefault();
+      const id = document.getElementById('carId').value;
+      const data = {
+        title:   document.getElementById('fTitle').value.trim(),
+        brand:   document.getElementById('fBrand').value,
+        type:    document.getElementById('fType').value,
+        year:    parseInt(document.getElementById('fYear').value),
+        km:      parseInt(document.getElementById('fKm').value),
+        fuel:    document.getElementById('fFuel').value,
+        gear:    document.getElementById('fGear').value,
+        engine:  document.getElementById('fEngine').value.trim() || '—',
+        color:   document.getElementById('fColor').value.trim() || '—',
+        emoji:   document.getElementById('fEmoji').value,
+        price:   document.getElementById('fPrice').value.trim(),
+        country: document.getElementById('fCountry').value,
+        city:    document.getElementById('fCity').value.trim(),
+        desc:    document.getElementById('fDesc').value.trim(),
+      };
+      if (id) updateCarById(parseInt(id), data);
+      else    addCar(data);
+      closeCarModal();
+      renderMiniStats();
+      renderTable();
+    }
+
+    function openDelModal(id) {
+      pendingDeleteId = id;
+      document.getElementById('delModal').classList.add('open');
+      document.body.style.overflow = 'hidden';
+    }
+    function closeDelModal() {
+      pendingDeleteId = null;
+      document.getElementById('delModal').classList.remove('open');
+      document.body.style.overflow = '';
+    }
+    document.getElementById('confirmDelBtn').addEventListener('click', () => {
+      if (pendingDeleteId) removeCarById(pendingDeleteId);
+      closeDelModal();
+      renderMiniStats();
+      renderTable();
+    });
+
+    function confirmClearAll() {
+      if (!confirm('سيتم حذف جميع السيارات. هل أنت متأكد؟')) return;
+      clearAllCars();
+      renderMiniStats();
+      renderTable();
+    }
+
+    function exportCSV() {
+      const cars = getCars();
+      if (!cars.length) return alert('لا توجد بيانات');
+      const headers = ['ID','العنوان','الماركة','الحالة','السنة','الكم','الوقود','ناقل الحركة','المحرك','اللون','السعر','الدولة','المدينة'];
+      const rows = cars.map(c => [c.id,c.title,c.brand,c.type==='new'?'جديدة':'مستعملة',c.year,c.km,c.fuel,c.gear,c.engine,c.color,c.price,c.country,c.city]);
+      const csv = '\uFEFF' + [headers,...rows].map(r => r.map(v=>`"${v}"`).join(',')).join('\n');
+      const a = document.createElement('a');
+      a.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(csv);
+      a.download = 'cars.csv'; a.click();
+    }
+
+    // Close modals on backdrop click
+    ['carModal','delModal'].forEach(id => {
+      document.getElementById(id).addEventListener('click', function(e) {
+        if (e.target === this) { this.classList.remove('open'); document.body.style.overflow=''; }
+      });
+    });
+
+    document.getElementById('menuBtn').addEventListener('click', () => {
+      document.getElementById('adminNav').classList.toggle('open');
+    });
+
+    buildCountryFilter();
+    renderMiniStats();
+    renderTable();
+  </script>
+</body>
+</html>

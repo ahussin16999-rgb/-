@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>إدارة قطع الغيار | سيارات</title>
+  <link rel="stylesheet" href="../css/admin.css" />
+  <link rel="stylesheet" href="../css/admin-panel.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+</head>
+<body class="ap-body">
+  <aside class="ap-sidebar" id="adminNav"></aside>
+  <div class="ap-main">
+    <header class="ap-topbar">
+      <button class="ap-menu-btn" id="menuBtn"><i class="fas fa-bars"></i></button>
+      <h1 class="ap-page-title">إدارة قطع الغيار</h1>
+      <div class="ap-topbar-right">
+        <button class="btn btn-primary" onclick="openModal()"><i class="fas fa-plus"></i> إضافة قطعة</button>
+      </div>
+    </header>
+    <div class="ap-content">
+      <div class="ap-filters">
+        <input type="text" id="searchInput" placeholder="🔍 بحث بالاسم أو رقم القطعة..." oninput="renderTable()" />
+        <select id="filterCat" onchange="renderTable()">
+          <option value="">كل الفئات</option>
+          <option value="engine">محركات</option>
+          <option value="body">هيكل</option>
+          <option value="electric">كهرباء</option>
+          <option value="brakes">فرامل</option>
+          <option value="ac">تكييف</option>
+          <option value="oil">زيوت وفلاتر</option>
+        </select>
+        <select id="filterCond" onchange="renderTable()">
+          <option value="">كل الحالات</option>
+          <option value="جديد">جديد</option>
+          <option value="مستعمل">مستعمل</option>
+        </select>
+      </div>
+      <div class="mini-stats" id="miniStats"></div>
+      <div class="admin-card">
+        <div class="table-wrapper">
+          <table class="data-table">
+            <thead><tr>
+              <th>#</th><th>القطعة</th><th>الماركة</th><th>رقم القطعة</th>
+              <th>الفئة</th><th>الحالة</th><th>المنشأ</th><th>السعر</th><th>المورد</th><th>المدينة</th><th>إجراءات</th>
+            </tr></thead>
+            <tbody id="tableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal -->
+  <div class="modal" id="itemModal">
+    <div class="modal-content" style="max-width:680px">
+      <button class="modal-close" onclick="closeModal()"><i class="fas fa-times"></i></button>
+      <h3 class="modal-heading" id="modalHeading">إضافة قطعة غيار</h3>
+      <form id="itemForm" onsubmit="submitItem(event)">
+        <input type="hidden" id="itemId" />
+        <div class="form-grid">
+          <div class="form-group"><label>اسم القطعة *</label><input type="text" id="fName" required /></div>
+          <div class="form-group"><label>الماركة *</label><input type="text" id="fBrand" required /></div>
+          <div class="form-group"><label>رقم القطعة *</label><input type="text" id="fPartNo" required /></div>
+          <div class="form-group">
+            <label>الفئة *</label>
+            <select id="fCat" required>
+              <option value="">اختر</option>
+              <option value="engine">محركات وناقل حركة</option>
+              <option value="body">هيكل وكاروسيري</option>
+              <option value="electric">كهرباء وإلكترونيات</option>
+              <option value="brakes">فرامل وإطارات</option>
+              <option value="ac">تكييف وتبريد</option>
+              <option value="oil">زيوت وفلاتر</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>الحالة *</label>
+            <select id="fCondition" required>
+              <option value="جديد">جديد</option>
+              <option value="مستعمل بحالة ممتازة">مستعمل بحالة ممتازة</option>
+            </select>
+          </div>
+          <div class="form-group"><label>المنشأ</label><input type="text" id="fOrigin" placeholder="اليابان" /></div>
+          <div class="form-group"><label>السعر *</label><input type="text" id="fPrice" required placeholder="500 ج.م" /></div>
+          <div class="form-group"><label>المورد *</label><input type="text" id="fSupplier" required /></div>
+          <div class="form-group"><label>المدينة *</label><input type="text" id="fCity" required /></div>
+          <div class="form-group"><label>الأيقونة</label><input type="text" id="fIcon" value="🔩" /></div>
+        </div>
+        <div class="form-actions">
+          <button type="button" class="btn btn-outline" style="color:#555;border-color:#ccc" onclick="closeModal()">إلغاء</button>
+          <button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> حفظ</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="../js/db.js"></script>
+  <script src="_nav.js"></script>
+  <script>
+    let parts = JSON.parse(JSON.stringify(SPARE_PARTS));
+    let nextId = Math.max(...parts.map(p=>p.id)) + 1;
+    let editingId = null;
+
+    const catLabel = { engine:'محركات', body:'هيكل', electric:'كهرباء', brakes:'فرامل', ac:'تكييف', oil:'زيوت' };
+
+    function renderMiniStats() {
+      document.getElementById('miniStats').innerHTML = `
+        <div class="ms-item"><i class="fas fa-cogs"></i> ${parts.length} قطعة</div>
+        <div class="ms-item" style="color:#2a9d8f"><i class="fas fa-star"></i> ${parts.filter(p=>p.condition==='جديد').length} جديد</div>
+        <div class="ms-item" style="color:#f4a261"><i class="fas fa-history"></i> ${parts.filter(p=>p.condition!=='جديد').length} مستعمل</div>
+        <div class="ms-item" style="color:#457b9d"><i class="fas fa-layer-group"></i> ${new Set(parts.map(p=>p.cat)).size} فئات</div>
+      `;
+    }
+
+    function renderTable() {
+      const q    = document.getElementById('searchInput').value.toLowerCase();
+      const cat  = document.getElementById('filterCat').value;
+      const cond = document.getElementById('filterCond').value;
+      let data = parts;
+      if (q)    data = data.filter(p => (p.name+p.partNo+p.brand).toLowerCase().includes(q));
+      if (cat)  data = data.filter(p => p.cat === cat);
+      if (cond) data = data.filter(p => p.condition.includes(cond));
+      const tbody = document.getElementById('tableBody');
+      if (!data.length) { tbody.innerHTML = '<tr><td colspan="11" style="text-align:center;padding:30px;color:#888">لا توجد نتائج</td></tr>'; return; }
+      tbody.innerHTML = data.map((p,i) => `
+        <tr>
+          <td>${i+1}</td>
+          <td><strong>${p.icon} ${p.name}</strong></td>
+          <td>${p.brand}</td>
+          <td><code style="font-size:.8rem;background:#f5f5f5;padding:2px 6px;border-radius:4px">${p.partNo}</code></td>
+          <td><span class="region-badge rb-cat">${catLabel[p.cat]||p.cat}</span></td>
+          <td><span class="car-badge ${p.condition==='جديد'?'badge-new':'badge-used'}">${p.condition}</span></td>
+          <td>${p.origin}</td>
+          <td style="color:#e63946;font-weight:700">${p.price}</td>
+          <td>${p.supplier}</td>
+          <td>${p.city}</td>
+          <td>
+            <div style="display:flex;gap:6px">
+              <button class="action-btn edit-btn" onclick="openEditModal(${p.id})"><i class="fas fa-edit"></i></button>
+              <button class="action-btn del-btn"  onclick="deleteItem(${p.id})"><i class="fas fa-trash"></i></button>
+            </div>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function openModal() {
+      editingId = null;
+      document.getElementById('modalHeading').textContent = 'إضافة قطعة غيار';
+      document.getElementById('itemForm').reset();
+      document.getElementById('fIcon').value = '🔩';
+      document.getElementById('itemModal').classList.add('open');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function openEditModal(id) {
+      const p = parts.find(x => x.id === id);
+      if (!p) return;
+      editingId = id;
+      document.getElementById('modalHeading').textContent = 'تعديل قطعة الغيار';
+      document.getElementById('itemId').value     = p.id;
+      document.getElementById('fName').value      = p.name;
+      document.getElementById('fBrand').value     = p.brand;
+      document.getElementById('fPartNo').value    = p.partNo;
+      document.getElementById('fCat').value       = p.cat;
+      document.getElementById('fCondition').value = p.condition;
+      document.getElementById('fOrigin').value    = p.origin;
+      document.getElementById('fPrice').value     = p.price;
+      document.getElementById('fSupplier').value  = p.supplier;
+      document.getElementById('fCity').value      = p.city;
+      document.getElementById('fIcon').value      = p.icon;
+      document.getElementById('itemModal').classList.add('open');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function closeModal() {
+      document.getElementById('itemModal').classList.remove('open');
+      document.body.style.overflow = '';
+    }
+
+    function submitItem(e) {
+      e.preventDefault();
+      const item = {
+        name:      document.getElementById('fName').value.trim(),
+        brand:     document.getElementById('fBrand').value.trim(),
+        partNo:    document.getElementById('fPartNo').value.trim(),
+        cat:       document.getElementById('fCat').value,
+        condition: document.getElementById('fCondition').value,
+        origin:    document.getElementById('fOrigin').value.trim() || '—',
+        price:     document.getElementById('fPrice').value.trim(),
+        supplier:  document.getElementById('fSupplier').value.trim(),
+        city:      document.getElementById('fCity').value.trim(),
+        icon:      document.getElementById('fIcon').value.trim() || '🔩',
+      };
+      if (editingId) {
+        const idx = parts.findIndex(p => p.id === editingId);
+        parts[idx] = { ...parts[idx], ...item };
+      } else {
+        item.id = nextId++;
+        parts.push(item);
+      }
+      closeModal();
+      renderMiniStats();
+      renderTable();
+    }
+
+    function deleteItem(id) {
+      if (!confirm('حذف هذه القطعة؟')) return;
+      parts = parts.filter(p => p.id !== id);
+      renderMiniStats();
+      renderTable();
+    }
+
+    document.getElementById('itemModal').addEventListener('click', function(e) {
+      if (e.target === this) closeModal();
+    });
+    document.getElementById('menuBtn').addEventListener('click', () => {
+      document.getElementById('adminNav').classList.toggle('open');
+    });
+
+    renderMiniStats();
+    renderTable();
+  </script>
+</body>
+</html>

@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>إدارة الصيانة | سيارات</title>
+  <link rel="stylesheet" href="../css/admin.css" />
+  <link rel="stylesheet" href="../css/admin-panel.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+</head>
+<body class="ap-body">
+  <aside class="ap-sidebar" id="adminNav"></aside>
+  <div class="ap-main">
+    <header class="ap-topbar">
+      <button class="ap-menu-btn" id="menuBtn"><i class="fas fa-bars"></i></button>
+      <h1 class="ap-page-title">إدارة مراكز الصيانة</h1>
+      <div class="ap-topbar-right">
+        <button class="btn btn-primary" onclick="openModal()"><i class="fas fa-plus"></i> إضافة مركز</button>
+      </div>
+    </header>
+    <div class="ap-content">
+      <div class="ap-filters">
+        <input type="text" id="searchInput" placeholder="🔍 بحث..." oninput="renderTable()" />
+        <select id="filterRegion" onchange="renderTable()">
+          <option value="">كل المناطق</option>
+          <option value="egypt">مصر</option>
+          <option value="gulf">الخليج</option>
+          <option value="levant">المشرق والمغرب</option>
+        </select>
+      </div>
+      <div class="mini-stats" id="miniStats"></div>
+      <div class="admin-card">
+        <div class="table-wrapper">
+          <table class="data-table">
+            <thead><tr>
+              <th>#</th><th>المركز</th><th>الماركة</th><th>المنطقة</th>
+              <th>المدينة</th><th>التليفون</th><th>ساعات العمل</th><th>التقييم</th><th>إجراءات</th>
+            </tr></thead>
+            <tbody id="tableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal -->
+  <div class="modal" id="itemModal">
+    <div class="modal-content" style="max-width:640px">
+      <button class="modal-close" onclick="closeModal()"><i class="fas fa-times"></i></button>
+      <h3 class="modal-heading" id="modalHeading">إضافة مركز صيانة</h3>
+      <form id="itemForm" onsubmit="submitItem(event)">
+        <input type="hidden" id="itemId" />
+        <div class="form-grid">
+          <div class="form-group"><label>اسم المركز *</label><input type="text" id="fName" required /></div>
+          <div class="form-group"><label>الماركة *</label><input type="text" id="fBrand" required /></div>
+          <div class="form-group">
+            <label>المنطقة *</label>
+            <select id="fRegion" required>
+              <option value="">اختر</option>
+              <option value="egypt">مصر</option>
+              <option value="gulf">الخليج</option>
+              <option value="levant">المشرق والمغرب</option>
+            </select>
+          </div>
+          <div class="form-group"><label>المدينة *</label><input type="text" id="fCity" required /></div>
+          <div class="form-group"><label>العنوان *</label><input type="text" id="fAddress" required /></div>
+          <div class="form-group"><label>التليفون *</label><input type="text" id="fPhone" required /></div>
+          <div class="form-group"><label>ساعات العمل</label><input type="text" id="fHours" placeholder="8ص - 8م" /></div>
+          <div class="form-group"><label>التقييم (1-5)</label><input type="number" id="fRating" min="1" max="5" step="0.1" value="4.5" /></div>
+          <div class="form-group"><label>الأيقونة</label><input type="text" id="fIcon" value="🔧" /></div>
+        </div>
+        <div class="form-group full-width" style="margin-top:8px">
+          <label>الخدمات (افصل بفاصلة)</label>
+          <input type="text" id="fServices" placeholder="صيانة دورية, كهرباء, تكييف" />
+        </div>
+        <div class="form-actions">
+          <button type="button" class="btn btn-outline" style="color:#555;border-color:#ccc" onclick="closeModal()">إلغاء</button>
+          <button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> حفظ</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="../js/db.js"></script>
+  <script src="_nav.js"></script>
+  <script>
+    // Local copy (editable at runtime, resets on reload — extend db.js to persist if needed)
+    let centers = JSON.parse(JSON.stringify(MAINTENANCE_CENTERS));
+    let nextId = Math.max(...centers.map(c=>c.id)) + 1;
+    let editingId = null;
+
+    const regionLabel = { egypt:'مصر', gulf:'الخليج', levant:'المشرق والمغرب' };
+
+    function renderMiniStats() {
+      document.getElementById('miniStats').innerHTML = `
+        <div class="ms-item"><i class="fas fa-wrench"></i> ${centers.length} مركز</div>
+        <div class="ms-item" style="color:#e63946"><i class="fas fa-map-marker-alt"></i> ${centers.filter(c=>c.region==='egypt').length} مصر</div>
+        <div class="ms-item" style="color:#457b9d"><i class="fas fa-globe"></i> ${centers.filter(c=>c.region==='gulf').length} الخليج</div>
+        <div class="ms-item" style="color:#2a9d8f"><i class="fas fa-globe-africa"></i> ${centers.filter(c=>c.region==='levant').length} المشرق</div>
+      `;
+    }
+
+    function renderTable() {
+      const q = document.getElementById('searchInput').value.toLowerCase();
+      const region = document.getElementById('filterRegion').value;
+      let data = centers;
+      if (q) data = data.filter(c => (c.name+c.brand+c.city).toLowerCase().includes(q));
+      if (region) data = data.filter(c => c.region === region);
+      const tbody = document.getElementById('tableBody');
+      if (!data.length) { tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;padding:30px;color:#888">لا توجد نتائج</td></tr>'; return; }
+      tbody.innerHTML = data.map((c,i) => `
+        <tr>
+          <td>${i+1}</td>
+          <td><strong>${c.icon} ${c.name}</strong></td>
+          <td>${c.brand}</td>
+          <td><span class="region-badge rb-${c.region}">${regionLabel[c.region]}</span></td>
+          <td>${c.city}</td>
+          <td>${c.phone}</td>
+          <td>${c.hours}</td>
+          <td>⭐ ${c.rating}</td>
+          <td>
+            <div style="display:flex;gap:6px">
+              <button class="action-btn edit-btn" onclick="openEditModal(${c.id})"><i class="fas fa-edit"></i></button>
+              <button class="action-btn del-btn"  onclick="deleteItem(${c.id})"><i class="fas fa-trash"></i></button>
+            </div>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function openModal() {
+      editingId = null;
+      document.getElementById('modalHeading').textContent = 'إضافة مركز صيانة';
+      document.getElementById('itemForm').reset();
+      document.getElementById('fIcon').value = '🔧';
+      document.getElementById('fRating').value = '4.5';
+      document.getElementById('itemModal').classList.add('open');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function openEditModal(id) {
+      const c = centers.find(x => x.id === id);
+      if (!c) return;
+      editingId = id;
+      document.getElementById('modalHeading').textContent = 'تعديل مركز الصيانة';
+      document.getElementById('itemId').value   = c.id;
+      document.getElementById('fName').value    = c.name;
+      document.getElementById('fBrand').value   = c.brand;
+      document.getElementById('fRegion').value  = c.region;
+      document.getElementById('fCity').value    = c.city;
+      document.getElementById('fAddress').value = c.address;
+      document.getElementById('fPhone').value   = c.phone;
+      document.getElementById('fHours').value   = c.hours;
+      document.getElementById('fRating').value  = c.rating;
+      document.getElementById('fIcon').value    = c.icon;
+      document.getElementById('fServices').value = c.services.join(', ');
+      document.getElementById('itemModal').classList.add('open');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function closeModal() {
+      document.getElementById('itemModal').classList.remove('open');
+      document.body.style.overflow = '';
+    }
+
+    function submitItem(e) {
+      e.preventDefault();
+      const item = {
+        name:     document.getElementById('fName').value.trim(),
+        brand:    document.getElementById('fBrand').value.trim(),
+        region:   document.getElementById('fRegion').value,
+        city:     document.getElementById('fCity').value.trim(),
+        address:  document.getElementById('fAddress').value.trim(),
+        phone:    document.getElementById('fPhone').value.trim(),
+        hours:    document.getElementById('fHours').value.trim() || '8ص - 8م',
+        rating:   parseFloat(document.getElementById('fRating').value),
+        icon:     document.getElementById('fIcon').value.trim() || '🔧',
+        services: document.getElementById('fServices').value.split(',').map(s=>s.trim()).filter(Boolean),
+      };
+      if (editingId) {
+        const idx = centers.findIndex(c => c.id === editingId);
+        centers[idx] = { ...centers[idx], ...item };
+      } else {
+        item.id = nextId++;
+        centers.push(item);
+      }
+      closeModal();
+      renderMiniStats();
+      renderTable();
+    }
+
+    function deleteItem(id) {
+      if (!confirm('حذف هذا المركز؟')) return;
+      centers = centers.filter(c => c.id !== id);
+      renderMiniStats();
+      renderTable();
+    }
+
+    document.getElementById('itemModal').addEventListener('click', function(e) {
+      if (e.target === this) closeModal();
+    });
+    document.getElementById('menuBtn').addEventListener('click', () => {
+      document.getElementById('adminNav').classList.toggle('open');
+    });
+
+    renderMiniStats();
+    renderTable();
+  </script>
+</body>
+</html>

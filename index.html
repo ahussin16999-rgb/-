@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>سيارات | أكبر سوق سيارات في مصر والدول العربية</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+</head>
+<body>
+
+  <!-- Navbar -->
+  <nav class="navbar">
+    <div class="container nav-inner">
+      <div class="logo">🚗 <span>سيارات</span></div>
+      <ul class="nav-links">
+        <li><a href="#home">الرئيسية</a></li>
+        <li><a href="#listings">السيارات</a></li>
+        <li><a href="#brands">الماركات</a></li>
+        <li><a href="#maintenance">الصيانة</a></li>
+        <li><a href="#parts">قطع الغيار</a></li>
+        <li><a href="#agencies">التوكيلات</a></li>
+        <li><a href="payment/calculator.html">الأقساط</a></li>
+        <li><a href="#contact">تواصل معنا</a></li>
+      </ul>
+      <div class="nav-actions" id="navActions">
+        <!-- filled by JS -->
+      </div>
+      <button class="menu-toggle" id="menuToggle"><i class="fas fa-bars"></i></button>
+    </div>
+  </nav>
+
+  <!-- Hero -->
+  <section class="hero" id="home">
+    <div class="hero-overlay"></div>
+    <div class="container hero-content">
+      <h1>ابحث عن سيارة أحلامك</h1>
+      <p>أكبر سوق إلكتروني لبيع وشراء السيارات في مصر والدول العربية</p>
+      <div class="search-box">
+        <select id="searchCountry">
+          <option value="">الدولة</option>
+          <option>مصر</option>
+          <option>السعودية</option>
+          <option>الإمارات</option>
+          <option>الكويت</option>
+          <option>قطر</option>
+          <option>الأردن</option>
+          <option>المغرب</option>
+        </select>
+        <select id="searchBrand">
+          <option value="">الماركة</option>
+          <option>تويوتا</option>
+          <option>هيونداي</option>
+          <option>كيا</option>
+          <option>BMW</option>
+          <option>مرسيدس</option>
+          <option>نيسان</option>
+          <option>هوندا</option>
+        </select>
+        <select id="searchType">
+          <option value="">النوع</option>
+          <option>جديدة</option>
+          <option>مستعملة</option>
+        </select>
+        <button class="btn btn-primary" onclick="searchCars()"><i class="fas fa-search"></i> بحث</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Stats -->
+  <section class="stats">
+    <div class="container stats-grid">
+      <div class="stat-item"><span class="stat-num">+50,000</span><span>إعلان نشط</span></div>
+      <div class="stat-item"><span class="stat-num">+15</span><span>دولة عربية</span></div>
+      <div class="stat-item"><span class="stat-num">+200</span><span>ماركة سيارات</span></div>
+      <div class="stat-item"><span class="stat-num">+1M</span><span>مستخدم</span></div>
+    </div>
+  </section>
+
+  <!-- Listings -->
+  <section class="listings" id="listings">
+    <div class="container">
+      <div class="section-header">
+        <h2>أحدث السيارات المعروضة</h2>
+        <div class="filter-tabs">
+          <button class="tab active" onclick="filterCars('all', this)">الكل</button>
+          <button class="tab" onclick="filterCars('new', this)">جديدة</button>
+          <button class="tab" onclick="filterCars('used', this)">مستعملة</button>
+        </div>
+      </div>
+      <div class="cars-grid" id="carsGrid"></div>
+    </div>
+  </section>
+
+  <!-- Brands -->
+  <section class="brands" id="brands">
+    <div class="container">
+      <h2 class="section-title">تصفح حسب الماركة</h2>
+      <div class="brands-grid">
+        <div class="brand-card" onclick="filterByBrand('تويوتا')"><i class="fas fa-car"></i><span>تويوتا</span></div>
+        <div class="brand-card" onclick="filterByBrand('هيونداي')"><i class="fas fa-car"></i><span>هيونداي</span></div>
+        <div class="brand-card" onclick="filterByBrand('كيا')"><i class="fas fa-car"></i><span>كيا</span></div>
+        <div class="brand-card" onclick="filterByBrand('BMW')"><i class="fas fa-car"></i><span>BMW</span></div>
+        <div class="brand-card" onclick="filterByBrand('مرسيدس')"><i class="fas fa-car"></i><span>مرسيدس</span></div>
+        <div class="brand-card" onclick="filterByBrand('نيسان')"><i class="fas fa-car"></i><span>نيسان</span></div>
+        <div class="brand-card" onclick="filterByBrand('هوندا')"><i class="fas fa-car"></i><span>هوندا</span></div>
+        <div class="brand-card" onclick="filterByBrand('شيفروليه')"><i class="fas fa-car"></i><span>شيفروليه</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Maintenance -->
+  <section class="maintenance" id="maintenance">
+    <div class="container">
+      <div class="section-header">
+        <h2>مراكز الصيانة المعتمدة</h2>
+        <div class="filter-tabs">
+          <button class="tab active" onclick="filterMaintenance('all', this)">الكل</button>
+          <button class="tab" onclick="filterMaintenance('egypt', this)">مصر</button>
+          <button class="tab" onclick="filterMaintenance('gulf', this)">الخليج</button>
+          <button class="tab" onclick="filterMaintenance('levant', this)">المشرق</button>
+        </div>
+      </div>
+      <div class="service-grid" id="maintenanceGrid"></div>
+    </div>
+  </section>
+
+  <!-- Spare Parts -->
+  <section class="parts-section" id="parts">
+    <div class="container">
+      <h2 class="section-title">قطع الغيار</h2>
+      <div class="parts-cats">
+        <div class="parts-cat-card" onclick="filterParts('engine')">
+          <i class="fas fa-cogs"></i><span>محركات وناقل حركة</span>
+        </div>
+        <div class="parts-cat-card" onclick="filterParts('body')">
+          <i class="fas fa-car-side"></i><span>هيكل وكاروسيري</span>
+        </div>
+        <div class="parts-cat-card" onclick="filterParts('electric')">
+          <i class="fas fa-bolt"></i><span>كهرباء وإلكترونيات</span>
+        </div>
+        <div class="parts-cat-card" onclick="filterParts('brakes')">
+          <i class="fas fa-circle-notch"></i><span>فرامل وإطارات</span>
+        </div>
+        <div class="parts-cat-card" onclick="filterParts('ac')">
+          <i class="fas fa-snowflake"></i><span>تكييف وتبريد</span>
+        </div>
+        <div class="parts-cat-card" onclick="filterParts('oil')">
+          <i class="fas fa-oil-can"></i><span>زيوت وفلاتر</span>
+        </div>
+      </div>
+      <div class="parts-grid" id="partsGrid"></div>
+    </div>
+  </section>
+
+  <!-- Agencies -->
+  <section class="agencies" id="agencies">
+    <div class="container">
+      <h2 class="section-title">التوكيلات الرسمية</h2>
+      <div class="agencies-tabs">
+        <button class="ag-tab active" onclick="filterAgencies('egypt', this)">
+          <i class="fas fa-map-marker-alt"></i> مصر
+        </button>
+        <button class="ag-tab" onclick="filterAgencies('gulf', this)">
+          <i class="fas fa-globe"></i> الخليج العربي
+        </button>
+        <button class="ag-tab" onclick="filterAgencies('levant', this)">
+          <i class="fas fa-globe-africa"></i> المشرق والمغرب
+        </button>
+      </div>
+      <div class="agencies-grid" id="agenciesGrid"></div>
+    </div>
+  </section>
+
+  <!-- Contact -->
+  <section class="contact" id="contact">
+    <div class="container contact-inner">
+      <div class="contact-info">
+        <h2>تواصل معنا</h2>
+        <p>هل لديك سيارة للبيع؟ أو تحتاج مساعدة؟ نحن هنا لمساعدتك.</p>
+        <ul>
+          <li><i class="fas fa-phone"></i> 19XXX</li>
+          <li><i class="fas fa-envelope"></i> info@sayarat.com</li>
+          <li><i class="fas fa-map-marker-alt"></i> القاهرة، مصر</li>
+        </ul>
+      </div>
+      <form class="contact-form" onsubmit="submitForm(event)">
+        <input type="text" placeholder="الاسم" required />
+        <input type="tel" placeholder="رقم الهاتف" required />
+        <input type="email" placeholder="البريد الإلكتروني" />
+        <textarea placeholder="رسالتك..." rows="4" required></textarea>
+        <button type="submit" class="btn btn-primary">إرسال</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div class="footer-logo">🚗 <span>سيارات</span></div>
+      <p>© 2026 سيارات — جميع الحقوق محفوظة</p>
+      <div class="social-links">
+        <a href="#"><i class="fab fa-facebook"></i></a>
+        <a href="#"><i class="fab fa-instagram"></i></a>
+        <a href="#"><i class="fab fa-whatsapp"></i></a>
+        <a href="#"><i class="fab fa-youtube"></i></a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Car Modal -->
+  <div class="modal" id="carModal">
+    <div class="modal-content">
+      <button class="modal-close" onclick="closeModal()"><i class="fas fa-times"></i></button>
+      <div id="modalBody"></div>
+    </div>
+  </div>
+
+  <script src="js/db.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/main.js"></script>
+  <script>
+    // Navbar session rendering
+    (function () {
+      const session = getSession();
+      const nav = document.getElementById('navActions');
+      if (session) {
+        const isAdmin   = session.role === 'admin';
+        const isTrader  = session.role === 'trader';
+        nav.innerHTML = `
+          ${isAdmin  ? `<a href="admin/dashboard.html" class="btn btn-outline" style="color:#ccc;border-color:#666"><i class="fas fa-chart-pie"></i> لوحة التحكم</a>` : ''}
+          ${isTrader ? `<a href="admin/cars.html" class="btn btn-outline" style="color:#ccc;border-color:#666"><i class="fas fa-plus"></i> أضف إعلانك</a>` : ''}
+          <div class="nav-user">
+            <span class="nav-avatar">${session.name.charAt(0)}</span>
+            <span class="nav-name">${session.name}</span>
+            <button class="btn btn-outline" style="color:#ccc;border-color:#666;padding:8px 14px" onclick="logoutUser();location.reload()">
+              <i class="fas fa-sign-out-alt"></i>
+            </button>
+          </div>
+        `;
+      } else {
+        nav.innerHTML = `
+          <a href="auth/login.html"    class="btn btn-outline" style="color:#ccc;border-color:#666">تسجيل الدخول</a>
+          <a href="auth/register.html" class="btn btn-primary">إنشاء حساب</a>
+        `;
+      }
+    })();
+  </script>
+</body>
+</html>

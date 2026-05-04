@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>تسجيل الدخول | سيارات</title>
+  <link rel="stylesheet" href="../css/auth.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+</head>
+<body>
+  <div class="auth-card">
+
+    <!-- Left Panel -->
+    <div class="auth-panel">
+      <div class="panel-content">
+        <div class="panel-logo">🚗</div>
+        <h2>أهلاً بك!</h2>
+        <p>ليس لديك حساب؟</p>
+        <a href="register.html" class="panel-btn">إنشاء حساب</a>
+      </div>
+    </div>
+
+    <!-- Right Form -->
+    <div class="auth-form-side">
+      <div class="auth-form-wrap">
+        <h1 class="auth-title">تسجيل الدخول</h1>
+
+        <div id="loginError" class="auth-alert" style="display:none"></div>
+
+        <form id="loginForm" onsubmit="handleLogin(event)">
+          <div class="input-group">
+            <i class="fas fa-envelope"></i>
+            <input type="email" id="loginEmail" placeholder="البريد الإلكتروني" required />
+          </div>
+          <div class="input-group">
+            <i class="fas fa-lock"></i>
+            <input type="password" id="loginPassword" placeholder="كلمة المرور" required />
+            <button type="button" class="eye-btn" onclick="togglePass('loginPassword', this)">
+              <i class="fas fa-eye"></i>
+            </button>
+          </div>
+
+          <div class="auth-row">
+            <label class="remember-me">
+              <input type="checkbox" /> تذكرني
+            </label>
+            <a href="#" class="forgot-link">نسيت كلمة المرور؟</a>
+          </div>
+
+          <button type="submit" class="auth-btn">تسجيل الدخول</button>
+        </form>
+
+        <div class="auth-divider"><span>أو</span></div>
+
+        <div class="social-btns">
+          <button class="social-btn google" onclick="showToast('قريباً — تسجيل بجوجل')">
+            <i class="fab fa-google"></i> جوجل
+          </button>
+          <button class="social-btn facebook" onclick="showToast('قريباً — تسجيل بفيسبوك')">
+            <i class="fab fa-facebook-f"></i> فيسبوك
+          </button>
+        </div>
+
+        <p class="auth-switch">ليس لديك حساب؟ <a href="register.html">سجّل الآن</a></p>
+      </div>
+    </div>
+
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script>
+    async function handleLogin(e) {
+      e.preventDefault();
+      const btn = e.target.querySelector('button[type=submit]');
+      btn.disabled = true; btn.textContent = 'جاري التحقق...';
+      const result = await loginUser(
+        document.getElementById('loginEmail').value.trim(),
+        document.getElementById('loginPassword').value
+      );
+      btn.disabled = false; btn.textContent = 'تسجيل الدخول';
+      if (result.success) {
+        window.location.href = result.role === 'admin'
+          ? '../admin/dashboard.html'
+          : '../index.html';
+      } else {
+        showError('loginError', result.message);
+      }
+    }
+
+    function showError(id, msg) {
+      const el = document.getElementById(id);
+      el.textContent = msg; el.style.display = 'block';
+      setTimeout(() => el.style.display = 'none', 4000);
+    }
+    function togglePass(inputId, btn) {
+      const input = document.getElementById(inputId);
+      const icon  = btn.querySelector('i');
+      input.type  = input.type === 'password' ? 'text' : 'password';
+      icon.classList.toggle('fa-eye'); icon.classList.toggle('fa-eye-slash');
+    }
+    function showToast(msg) {
+      let t = document.querySelector('.auth-toast');
+      if (!t) { t = document.createElement('div'); t.className = 'auth-toast'; document.body.appendChild(t); }
+      t.textContent = msg; t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 3000);
+    }
+  </script>
+</body>
+</html>

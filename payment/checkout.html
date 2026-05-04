@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>إتمام الدفع | سيارات</title>
+  <link rel="stylesheet" href="../css/style.css" />
+  <link rel="stylesheet" href="../css/payment.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+</head>
+<body>
+
+  <nav class="navbar">
+    <div class="container nav-inner">
+      <div class="logo"><a href="../index.html" style="color:inherit;text-decoration:none">🚗 <span>سيارات</span></a></div>
+      <div class="nav-actions">
+        <a href="calculator.html" class="btn btn-outline" style="color:#ccc;border-color:#555">
+          <i class="fas fa-arrow-right"></i> الحاسبة
+        </a>
+      </div>
+    </div>
+  </nav>
+
+  <div class="pay-page">
+    <div class="container">
+      <div class="pay-header">
+        <h1><i class="fas fa-shield-alt"></i> إتمام عملية الدفع</h1>
+        <p>بيئة دفع آمنة ومشفرة بالكامل</p>
+      </div>
+
+      <div class="checkout-layout">
+
+        <!-- Order Summary -->
+        <div class="order-summary">
+          <div class="calc-card">
+            <div class="calc-card-title"><i class="fas fa-receipt"></i> ملخص الطلب</div>
+            <div id="orderSummary"></div>
+          </div>
+
+          <!-- Security Badges -->
+          <div class="security-badges">
+            <div class="sec-badge"><i class="fas fa-lock"></i><span>SSL مشفر</span></div>
+            <div class="sec-badge"><i class="fas fa-shield-alt"></i><span>PCI DSS</span></div>
+            <div class="sec-badge"><i class="fas fa-undo"></i><span>ضمان الاسترداد</span></div>
+          </div>
+        </div>
+
+        <!-- Payment Form -->
+        <div class="payment-form-wrap">
+
+          <!-- Method Tabs -->
+          <div class="method-tabs">
+            <button class="method-tab active" id="tabVisa" onclick="switchMethod('visa')">
+              <i class="fab fa-cc-visa"></i>
+              <span>بطاقة ائتمان</span>
+            </button>
+            <button class="method-tab" id="tabCash" onclick="switchMethod('cash')">
+              <i class="fas fa-money-bill-wave"></i>
+              <span>كاش</span>
+            </button>
+            <button class="method-tab" id="tabInstall" onclick="switchMethod('install')">
+              <i class="fas fa-calendar-alt"></i>
+              <span>أقساط</span>
+            </button>
+          </div>
+
+          <!-- VISA Form -->
+          <div class="method-panel active" id="panelVisa">
+            <div class="card-preview" id="cardPreview">
+              <div class="card-chip"><i class="fas fa-microchip"></i></div>
+              <div class="card-number-preview" id="previewNumber">•••• •••• •••• ••••</div>
+              <div class="card-bottom">
+                <div>
+                  <div class="card-label">اسم حامل البطاقة</div>
+                  <div class="card-value" id="previewName">الاسم الكامل</div>
+                </div>
+                <div>
+                  <div class="card-label">تاريخ الانتهاء</div>
+                  <div class="card-value" id="previewExpiry">MM/YY</div>
+                </div>
+                <div class="card-logo"><i class="fab fa-cc-visa" style="font-size:2rem"></i></div>
+              </div>
+            </div>
+
+            <form id="visaForm" onsubmit="submitVisa(event)">
+              <div class="pay-field">
+                <label>رقم البطاقة</label>
+                <div class="input-icon-wrap">
+                  <i class="fas fa-credit-card"></i>
+                  <input type="text" id="cardNumber" maxlength="19" placeholder="0000 0000 0000 0000"
+                         oninput="formatCardNumber(this)" />
+                  <span class="card-type-icon" id="cardTypeIcon"></span>
+                </div>
+              </div>
+              <div class="pay-field">
+                <label>اسم حامل البطاقة</label>
+                <div class="input-icon-wrap">
+                  <i class="fas fa-user"></i>
+                  <input type="text" id="cardName" placeholder="الاسم كما هو على البطاقة"
+                         oninput="document.getElementById('previewName').textContent = this.value || 'الاسم الكامل'" />
+                </div>
+              </div>
+              <div class="pay-row">
+                <div class="pay-field">
+                  <label>تاريخ الانتهاء</label>
+                  <div class="input-icon-wrap">
+                    <i class="fas fa-calendar"></i>
+                    <input type="text" id="cardExpiry" maxlength="5" placeholder="MM/YY"
+                           oninput="formatExpiry(this)" />
+                  </div>
+                </div>
+                <div class="pay-field">
+                  <label>CVV</label>
+                  <div class="input-icon-wrap">
+                    <i class="fas fa-lock"></i>
+                    <input type="password" id="cardCvv" maxlength="3" placeholder="•••" />
+                  </div>
+                </div>
+              </div>
+              <button type="submit" class="pay-submit-btn">
+                <i class="fas fa-lock"></i> ادفع الآن — <span id="visaPayAmt"></span>
+              </button>
+            </form>
+          </div>
+
+          <!-- CASH Form -->
+          <div class="method-panel" id="panelCash">
+            <div class="cash-info">
+              <div class="cash-icon"><i class="fas fa-money-bill-wave"></i></div>
+              <h3>الدفع نقداً</h3>
+              <p>يمكنك الدفع نقداً عند استلام السيارة أو في أحد فروعنا المعتمدة</p>
+            </div>
+            <div class="cash-steps">
+              <div class="cash-step"><span class="step-num">1</span><span>احجز السيارة بمبلغ تأمين 500 ج.م</span></div>
+              <div class="cash-step"><span class="step-num">2</span><span>سيتواصل معك مندوبنا خلال 24 ساعة</span></div>
+              <div class="cash-step"><span class="step-num">3</span><span>ادفع المبلغ كاملاً عند الاستلام</span></div>
+            </div>
+            <div class="cash-discount-box">
+              <i class="fas fa-tag"></i>
+              <div>
+                <strong>خصم 5% عند الدفع كاش!</strong>
+                <span id="cashDiscountAmt"></span>
+              </div>
+            </div>
+            <form id="cashForm" onsubmit="submitCash(event)">
+              <div class="pay-field">
+                <label>الاسم الكامل</label>
+                <div class="input-icon-wrap">
+                  <i class="fas fa-user"></i>
+                  <input type="text" id="cashName" placeholder="اسمك الكامل" required />
+                </div>
+              </div>
+              <div class="pay-field">
+                <label>رقم الهاتف</label>
+                <div class="input-icon-wrap">
+                  <i class="fas fa-phone"></i>
+                  <input type="tel" id="cashPhone" placeholder="01XXXXXXXXX" required />
+                </div>
+              </div>
+              <div class="pay-field">
+                <label>المدينة</label>
+                <div class="input-icon-wrap">
+                  <i class="fas fa-map-marker-alt"></i>
+                  <select id="cashCity" required>
+                    <option value="">اختر مدينتك</option>
+                    <option>القاهرة</option><option>الجيزة</option><option>الإسكندرية</option>
+                    <option>المنصورة</option><option>أسيوط</option><option>الرياض</option>
+                    <option>دبي</option><option>الكويت</option>
+                  </select>
+                </div>
+              </div>
+              <button type="submit" class="pay-submit-btn cash-btn">
+                <i class="fas fa-handshake"></i> احجز الآن
+              </button>
+            </form>
+          </div>
+
+          <!-- INSTALLMENT Form -->
+          <div class="method-panel" id="panelInstall">
+            <div class="install-summary" id="installSummary"></div>
+            <form id="installForm" onsubmit="submitInstall(event)">
+              <div class="pay-field">
+                <label>الاسم الكامل</label>
+                <div class="input-icon-wrap">
+                  <i class="fas fa-user"></i>
+                  <input type="text" id="instName" placeholder="الاسم الكامل" required />
+                </div>
+              </div>
+              <div class="pay-row">
+                <div class="pay-field">
+                  <label>رقم الهاتف</label>
+                  <div class="input-icon-wrap">
+                    <i class="fas fa-phone"></i>
+                    <input type="tel" id="instPhone" required placeholder="01XXXXXXXXX" />
+                  </div>
+                </div>
+                <div class="pay-field">
+                  <label>الرقم القومي</label>
+                  <div class="input-icon-wrap">
+                    <i class="fas fa-id-card"></i>
+                    <input type="text" id="instNatId" maxlength="14" required placeholder="14 رقم" />
+                  </div>
+                </div>
+              </div>
+              <div class="pay-field">
+                <label>جهة العمل</label>
+                <div class="input-icon-wrap">
+                  <i class="fas fa-briefcase"></i>
+                  <input type="text" id="instEmployer" required placeholder="اسم الشركة / الجهة" />
+                </div>
+              </div>
+              <div class="pay-field">
+                <label>الراتب الشهري (ج.م)</label>
+                <div class="input-icon-wrap">
+                  <i class="fas fa-wallet"></i>
+                  <input type="number" id="instSalary" required placeholder="مثال: 15000" min="1000" />
+                </div>
+              </div>
+              <div class="salary-check" id="salaryCheck"></div>
+              <button type="submit" class="pay-submit-btn install-btn">
+                <i class="fas fa-file-signature"></i> تقديم طلب التمويل
+              </button>
+            </form>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Success Modal -->
+  <div class="modal" id="successModal">
+    <div class="modal-content success-modal-content">
+      <div class="success-icon"><i class="fas fa-check-circle"></i></div>
+      <h2 id="successTitle">تمت العملية بنجاح!</h2>
+      <p id="successMsg"></p>
+      <div class="success-ref">رقم المرجع: <strong id="successRef"></strong></div>
+      <a href="../index.html" class="pay-submit-btn" style="display:block;text-align:center;text-decoration:none;margin-top:20px">
+        العودة للرئيسية
+      </a>
+    </div>
+  </div>
+
+  <script src="../js/payment.js"></script>
+  <script>
+    // Read URL params
+    const params   = new URLSearchParams(location.search);
+    const price    = parseInt(params.get('price'))   || 850000;
+    const downPct  = parseInt(params.get('downPct')) || 20;
+    const planId   = params.get('plan')              || '12m';
+    const result   = calcInstallment(price, downPct, planId);
+    const isCash   = planId === 'cash';
+
+    // Order Summary
+    document.getElementById('orderSummary').innerHTML = `
+      <div class="order-row"><span>سعر السيارة</span><span>${formatEGP(price)}</span></div>
+      <div class="order-row"><span>خطة الدفع</span><span>${result.plan.label}</span></div>
+      ${!isCash ? `
+      <div class="order-row"><span>المقدم (${downPct}%)</span><span>${formatEGP(result.downAmt)}</span></div>
+      <div class="order-row"><span>المبلغ الممول</span><span>${formatEGP(result.financed)}</span></div>
+      <div class="order-row"><span>نسبة الفائدة</span><span class="text-red">${result.effectiveRate}%</span></div>
+      <div class="order-row"><span>إجمالي الفائدة</span><span class="text-red">${formatEGP(result.totalInterest)}</span></div>
+      <div class="order-row"><span>القسط الشهري</span><span class="big-monthly">${formatEGP(result.monthly)}</span></div>
+      ` : `
+      <div class="order-row"><span>خصم الكاش (5%)</span><span class="text-green">- ${formatEGP(result.discount)}</span></div>
+      `}
+      <div class="order-row order-total"><span>الإجمالي</span><span>${formatEGP(result.totalAmount)}</span></div>
+    `;
+
+    // Visa pay amount
+    document.getElementById('visaPayAmt').textContent = isCash
+      ? formatEGP(result.totalAmount)
+      : formatEGP(result.downAmt);
+
+    // Cash discount
+    document.getElementById('cashDiscountAmt').textContent =
+      `وفّر ${formatEGP(price * 0.05)} — ادفع ${formatEGP(price * 0.95)} فقط`;
+
+    // Install summary
+    document.getElementById('installSummary').innerHTML = `
+      <div class="install-highlight">
+        <div><span>القسط الشهري</span><strong>${formatEGP(result.monthly)}</strong></div>
+        <div><span>لمدة</span><strong>${result.months} شهر</strong></div>
+        <div><span>المقدم</span><strong>${formatEGP(result.downAmt)}</strong></div>
+      </div>
+    `;
+
+    // Salary check
+    document.getElementById('instSalary').addEventListener('input', function() {
+      const salary  = parseInt(this.value) || 0;
+      const monthly = result.monthly;
+      const ratio   = monthly / salary * 100;
+      const el      = document.getElementById('salaryCheck');
+      if (!salary) { el.innerHTML = ''; return; }
+      const ok = ratio <= 40;
+      el.innerHTML = `
+        <div class="salary-ratio ${ok ? 'ok' : 'warn'}">
+          <i class="fas ${ok ? 'fa-check-circle' : 'fa-exclamation-triangle'}"></i>
+          نسبة القسط من الراتب: <strong>${ratio.toFixed(1)}%</strong>
+          ${ok ? '— مقبول ✅' : '— يُنصح ألا تتجاوز 40% ⚠️'}
+        </div>
+      `;
+    });
+
+    // Method switch
+    function switchMethod(m) {
+      ['visa','cash','install'].forEach(x => {
+        document.getElementById('tab' + x.charAt(0).toUpperCase() + x.slice(1)).classList.toggle('active', x === m);
+        document.getElementById('panel' + x.charAt(0).toUpperCase() + x.slice(1)).classList.toggle('active', x === m);
+      });
+    }
+
+    // Card number format
+    function formatCardNumber(input) {
+      let v = input.value.replace(/\D/g, '').substring(0, 16);
+      input.value = v.replace(/(.{4})/g, '$1 ').trim();
+      document.getElementById('previewNumber').textContent =
+        (v + '•'.repeat(16 - v.length)).replace(/(.{4})/g, '$1 ').trim();
+      // Card type
+      const icon = document.getElementById('cardTypeIcon');
+      if (v.startsWith('4'))      icon.innerHTML = '<i class="fab fa-cc-visa" style="color:#1a1f71"></i>';
+      else if (v.startsWith('5')) icon.innerHTML = '<i class="fab fa-cc-mastercard" style="color:#eb001b"></i>';
+      else                        icon.innerHTML = '';
+    }
+
+    function formatExpiry(input) {
+      let v = input.value.replace(/\D/g, '').substring(0, 4);
+      if (v.length >= 2) v = v.substring(0,2) + '/' + v.substring(2);
+      input.value = v;
+      document.getElementById('previewExpiry').textContent = v || 'MM/YY';
+    }
+
+    // Submissions
+    function submitVisa(e) {
+      e.preventDefault();
+      const num = document.getElementById('cardNumber').value.replace(/\s/g,'');
+      if (num.length < 16) { alert('رقم البطاقة غير مكتمل'); return; }
+      showSuccess('تمت عملية الدفع بنجاح!',
+        `تم خصم ${formatEGP(isCash ? result.totalAmount : result.downAmt)} من بطاقتك بنجاح.`);
+    }
+
+    function submitCash(e) {
+      e.preventDefault();
+      showSuccess('تم تأكيد الحجز!',
+        `سيتواصل معك فريقنا على رقم ${document.getElementById('cashPhone').value} خلال 24 ساعة لتحديد موعد الاستلام.`);
+    }
+
+    function submitInstall(e) {
+      e.preventDefault();
+      showSuccess('تم تقديم طلب التمويل!',
+        `سيتم مراجعة طلبك وإخطارك بالقرار خلال 2-3 أيام عمل. القسط الشهري: ${formatEGP(result.monthly)}`);
+    }
+
+    function showSuccess(title, msg) {
+      document.getElementById('successTitle').textContent = title;
+      document.getElementById('successMsg').textContent   = msg;
+      document.getElementById('successRef').textContent   = 'SAY-' + Date.now().toString().slice(-8);
+      document.getElementById('successModal').classList.add('open');
+      document.body.style.overflow = 'hidden';
+    }
+
+    // Auto-switch to install tab if plan is installment
+    if (!isCash && planId !== 'cash') switchMethod('install');
+  </script>
+</body>
+</html>

@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>إدارة التوكيلات | سيارات</title>
+  <link rel="stylesheet" href="../css/admin.css" />
+  <link rel="stylesheet" href="../css/admin-panel.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+</head>
+<body class="ap-body">
+  <aside class="ap-sidebar" id="adminNav"></aside>
+  <div class="ap-main">
+    <header class="ap-topbar">
+      <button class="ap-menu-btn" id="menuBtn"><i class="fas fa-bars"></i></button>
+      <h1 class="ap-page-title">إدارة التوكيلات الرسمية</h1>
+      <div class="ap-topbar-right">
+        <button class="btn btn-primary" onclick="openModal()"><i class="fas fa-plus"></i> إضافة توكيل</button>
+      </div>
+    </header>
+    <div class="ap-content">
+      <div class="ap-filters">
+        <input type="text" id="searchInput" placeholder="🔍 بحث بالماركة أو الوكيل أو المدينة..." oninput="renderTable()" />
+        <select id="filterRegion" onchange="renderTable()">
+          <option value="">كل المناطق</option>
+          <option value="egypt">مصر</option>
+          <option value="gulf">الخليج</option>
+          <option value="levant">المشرق والمغرب</option>
+        </select>
+      </div>
+      <div class="mini-stats" id="miniStats"></div>
+      <div class="admin-card">
+        <div class="table-wrapper">
+          <table class="data-table">
+            <thead><tr>
+              <th>#</th><th>الماركة</th><th>الوكيل الرسمي</th><th>المنطقة</th>
+              <th>المدينة</th><th>التليفون</th><th>الموقع</th><th>الفروع</th><th>إجراءات</th>
+            </tr></thead>
+            <tbody id="tableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal -->
+  <div class="modal" id="itemModal">
+    <div class="modal-content" style="max-width:660px">
+      <button class="modal-close" onclick="closeModal()"><i class="fas fa-times"></i></button>
+      <h3 class="modal-heading" id="modalHeading">إضافة توكيل رسمي</h3>
+      <form id="itemForm" onsubmit="submitItem(event)">
+        <input type="hidden" id="itemId" />
+        <div class="form-grid">
+          <div class="form-group"><label>الماركة *</label><input type="text" id="fBrand" required /></div>
+          <div class="form-group"><label>اسم الوكيل *</label><input type="text" id="fAgent" required /></div>
+          <div class="form-group">
+            <label>المنطقة *</label>
+            <select id="fRegion" required>
+              <option value="">اختر</option>
+              <option value="egypt">مصر</option>
+              <option value="gulf">الخليج</option>
+              <option value="levant">المشرق والمغرب</option>
+            </select>
+          </div>
+          <div class="form-group"><label>المدينة *</label><input type="text" id="fCity" required /></div>
+          <div class="form-group"><label>العنوان *</label><input type="text" id="fAddress" required /></div>
+          <div class="form-group"><label>التليفون *</label><input type="text" id="fPhone" required /></div>
+          <div class="form-group"><label>الموقع الإلكتروني</label><input type="text" id="fWebsite" placeholder="example.com" /></div>
+          <div class="form-group"><label>عدد الفروع</label><input type="number" id="fBranches" min="1" value="1" /></div>
+          <div class="form-group"><label>الأيقونة</label><input type="text" id="fIcon" value="🚗" /></div>
+        </div>
+        <div class="form-actions">
+          <button type="button" class="btn btn-outline" style="color:#555;border-color:#ccc" onclick="closeModal()">إلغاء</button>
+          <button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> حفظ</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="../js/db.js"></script>
+  <script src="_nav.js"></script>
+  <script>
+    let agencies = JSON.parse(JSON.stringify(AGENCIES));
+    let nextId = Math.max(...agencies.map(a=>a.id)) + 1;
+    let editingId = null;
+
+    const regionLabel = { egypt:'مصر', gulf:'الخليج', levant:'المشرق والمغرب' };
+
+    function renderMiniStats() {
+      document.getElementById('miniStats').innerHTML = `
+        <div class="ms-item"><i class="fas fa-building"></i> ${agencies.length} توكيل</div>
+        <div class="ms-item" style="color:#e63946"><i class="fas fa-map-marker-alt"></i> ${agencies.filter(a=>a.region==='egypt').length} مصر</div>
+        <div class="ms-item" style="color:#457b9d"><i class="fas fa-globe"></i> ${agencies.filter(a=>a.region==='gulf').length} الخليج</div>
+        <div class="ms-item" style="color:#2a9d8f"><i class="fas fa-globe-africa"></i> ${agencies.filter(a=>a.region==='levant').length} المشرق</div>
+        <div class="ms-item" style="color:#6a4c93"><i class="fas fa-code-branch"></i> ${agencies.reduce((s,a)=>s+a.branches,0)} فرع إجمالي</div>
+      `;
+    }
+
+    function renderTable() {
+      const q = document.getElementById('searchInput').value.toLowerCase();
+      const region = document.getElementById('filterRegion').value;
+      let data = agencies;
+      if (q) data = data.filter(a => (a.brand+a.agent+a.city).toLowerCase().includes(q));
+      if (region) data = data.filter(a => a.region === region);
+      const tbody = document.getElementById('tableBody');
+      if (!data.length) { tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;padding:30px;color:#888">لا توجد نتائج</td></tr>'; return; }
+      tbody.innerHTML = data.map((a,i) => `
+        <tr>
+          <td>${i+1}</td>
+          <td><strong>${a.icon} ${a.brand}</strong></td>
+          <td>${a.agent}</td>
+          <td><span class="region-badge rb-${a.region}">${regionLabel[a.region]}</span></td>
+          <td>${a.city}</td>
+          <td>${a.phone}</td>
+          <td><a href="https://${a.website}" target="_blank" style="color:#457b9d">${a.website}</a></td>
+          <td><span class="branch-badge">${a.branches} فرع</span></td>
+          <td>
+            <div style="display:flex;gap:6px">
+              <button class="action-btn edit-btn" onclick="openEditModal(${a.id})"><i class="fas fa-edit"></i></button>
+              <button class="action-btn del-btn"  onclick="deleteItem(${a.id})"><i class="fas fa-trash"></i></button>
+            </div>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function openModal() {
+      editingId = null;
+      document.getElementById('modalHeading').textContent = 'إضافة توكيل رسمي';
+      document.getElementById('itemForm').reset();
+      document.getElementById('fIcon').value = '🚗';
+      document.getElementById('fBranches').value = '1';
+      document.getElementById('itemModal').classList.add('open');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function openEditModal(id) {
+      const a = agencies.find(x => x.id === id);
+      if (!a) return;
+      editingId = id;
+      document.getElementById('modalHeading').textContent = 'تعديل التوكيل';
+      document.getElementById('itemId').value    = a.id;
+      document.getElementById('fBrand').value    = a.brand;
+      document.getElementById('fAgent').value    = a.agent;
+      document.getElementById('fRegion').value   = a.region;
+      document.getElementById('fCity').value     = a.city;
+      document.getElementById('fAddress').value  = a.address;
+      document.getElementById('fPhone').value    = a.phone;
+      document.getElementById('fWebsite').value  = a.website;
+      document.getElementById('fBranches').value = a.branches;
+      document.getElementById('fIcon').value     = a.icon;
+      document.getElementById('itemModal').classList.add('open');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function closeModal() {
+      document.getElementById('itemModal').classList.remove('open');
+      document.body.style.overflow = '';
+    }
+
+    function submitItem(e) {
+      e.preventDefault();
+      const item = {
+        brand:    document.getElementById('fBrand').value.trim(),
+        agent:    document.getElementById('fAgent').value.trim(),
+        region:   document.getElementById('fRegion').value,
+        city:     document.getElementById('fCity').value.trim(),
+        address:  document.getElementById('fAddress').value.trim(),
+        phone:    document.getElementById('fPhone').value.trim(),
+        website:  document.getElementById('fWebsite').value.trim() || '—',
+        branches: parseInt(document.getElementById('fBranches').value),
+        icon:     document.getElementById('fIcon').value.trim() || '🚗',
+      };
+      if (editingId) {
+        const idx = agencies.findIndex(a => a.id === editingId);
+        agencies[idx] = { ...agencies[idx], ...item };
+      } else {
+        item.id = nextId++;
+        agencies.push(item);
+      }
+      closeModal();
+      renderMiniStats();
+      renderTable();
+    }
+
+    function deleteItem(id) {
+      if (!confirm('حذف هذا التوكيل؟')) return;
+      agencies = agencies.filter(a => a.id !== id);
+      renderMiniStats();
+      renderTable();
+    }
+
+    document.getElementById('itemModal').addEventListener('click', function(e) {
+      if (e.target === this) closeModal();
+    });
+    document.getElementById('menuBtn').addEventListener('click', () => {
+      document.getElementById('adminNav').classList.toggle('open');
+    });
+
+    renderMiniStats();
+    renderTable();
+  </script>
+</body>
+</html>

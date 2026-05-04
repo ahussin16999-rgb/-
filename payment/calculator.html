@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>حاسبة الأقساط | سيارات</title>
+  <link rel="stylesheet" href="../css/style.css" />
+  <link rel="stylesheet" href="../css/payment.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+</head>
+<body>
+
+  <!-- Navbar -->
+  <nav class="navbar">
+    <div class="container nav-inner">
+      <div class="logo"><a href="../index.html" style="color:inherit;text-decoration:none">🚗 <span>سيارات</span></a></div>
+      <div class="nav-actions">
+        <a href="../index.html" class="btn btn-outline" style="color:#ccc;border-color:#555">الرئيسية</a>
+      </div>
+    </div>
+  </nav>
+
+  <div class="pay-page">
+    <div class="container">
+      <div class="pay-header">
+        <h1><i class="fas fa-calculator"></i> حاسبة الأقساط</h1>
+        <p>احسب قسطك الشهري بشكل فوري وقارن بين خطط التمويل المختلفة</p>
+      </div>
+
+      <div class="calc-layout">
+
+        <!-- Inputs -->
+        <div class="calc-inputs">
+
+          <div class="calc-card">
+            <div class="calc-card-title"><i class="fas fa-car"></i> بيانات السيارة</div>
+
+            <div class="calc-field">
+              <label>سعر السيارة</label>
+              <div class="price-input-wrap">
+                <input type="number" id="carPrice" value="850000" min="10000" step="1000" oninput="recalc()" />
+                <span class="price-unit">ج.م</span>
+              </div>
+            </div>
+
+            <div class="calc-field">
+              <label>المقدم — <strong id="downAmtLabel">0 ج.م</strong></label>
+              <div class="slider-wrap">
+                <input type="range" id="downPct" min="0" max="80" value="20" step="5" oninput="recalc()" />
+                <div class="slider-labels">
+                  <span>0%</span><span id="downPctLabel">20%</span><span>80%</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="calc-field">
+              <label>مدة التمويل</label>
+              <div class="plan-pills" id="planPills"></div>
+            </div>
+          </div>
+
+          <!-- Summary Box -->
+          <div class="calc-summary" id="calcSummary"></div>
+
+          <!-- CTA -->
+          <a href="checkout.html" id="checkoutLink" class="pay-cta-btn">
+            <i class="fas fa-credit-card"></i> انتقل للدفع
+          </a>
+        </div>
+
+        <!-- Comparison Table -->
+        <div class="calc-compare">
+          <div class="calc-card">
+            <div class="calc-card-title"><i class="fas fa-table"></i> مقارنة جميع الخطط</div>
+            <div class="table-wrapper">
+              <table class="data-table compare-table" id="compareTable">
+                <thead>
+                  <tr>
+                    <th>الخطة</th>
+                    <th>القسط الشهري</th>
+                    <th>إجمالي الفائدة</th>
+                    <th>نسبة الفائدة</th>
+                    <th>الإجمالي</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody id="compareBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Breakdown Chart -->
+          <div class="calc-card" style="margin-top:20px">
+            <div class="calc-card-title"><i class="fas fa-chart-bar"></i> توزيع المبالغ</div>
+            <div class="breakdown-bars" id="breakdownBars"></div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <script src="../js/payment.js"></script>
+  <script>
+    let selectedPlan = '12m';
+
+    // Build plan pills
+    function buildPills() {
+      document.getElementById('planPills').innerHTML = PLANS.map(p => `
+        <button class="plan-pill ${p.id === selectedPlan ? 'active' : ''}"
+                onclick="selectPlan('${p.id}')">${p.label}</button>
+      `).join('');
+    }
+
+    function selectPlan(id) {
+      selectedPlan = id;
+      buildPills();
+      recalc();
+    }
+
+    function recalc() {
+      const price   = parseInt(document.getElementById('carPrice').value) || 0;
+      const downPct = parseInt(document.getElementById('downPct').value);
+      const result  = calcInstallment(price, downPct, selectedPlan);
+
+      // Labels
+      document.getElementById('downPctLabel').textContent = downPct + '%';
+      document.getElementById('downAmtLabel').textContent = formatEGP(result.downAmt);
+
+      // Summary
+      const isCash = result.plan.id === 'cash';
+      document.getElementById('calcSummary').innerHTML = `
+        <div class="summary-row highlight">
+          <span>${isCash ? 'المبلغ بعد الخصم' : 'القسط الشهري'}</span>
+          <strong class="big-num">${isCash ? formatEGP(result.totalAmount) : formatEGP(result.monthly)}</strong>
+        </div>
+        ${!isCash ? `
+        <div class="summary-row"><span>المقدم</span><span>${formatEGP(result.downAmt)}</span></div>
+        <div class="summary-row"><span>المبلغ الممول</span><span>${formatEGP(result.financed)}</span></div>
+        <div class="summary-row"><span>إجمالي الفائدة (${result.effectiveRate}%)</span><span class="text-red">${formatEGP(result.totalInterest)}</span></div>
+        <div class="summary-row"><span>عدد الأقساط</span><span>${result.months} قسط</span></div>
+        ` : `
+        <div class="summary-row"><span>سعر السيارة</span><span>${formatEGP(result.price)}</span></div>
+        <div class="summary-row"><span>خصم الكاش (5%)</span><span class="text-green">- ${formatEGP(result.discount)}</span></div>
+        `}
+        <div class="summary-row total-row"><span>الإجمالي النهائي</span><span>${formatEGP(result.totalAmount)}</span></div>
+      `;
+
+      // Comparison table
+      const tbody = document.getElementById('compareBody');
+      tbody.innerHTML = PLANS.map(p => {
+        const r = calcInstallment(price, downPct, p.id);
+        const isActive = p.id === selectedPlan;
+        return `
+          <tr class="${isActive ? 'active-row' : ''}">
+            <td><strong>${p.label}</strong></td>
+            <td>${p.id === 'cash' ? '—' : formatEGP(r.monthly)}</td>
+            <td>${p.id === 'cash' ? `<span class="text-green">خصم ${formatEGP(r.discount)}</span>` : `<span class="text-red">${formatEGP(r.totalInterest)}</span>`}</td>
+            <td>${p.id === 'cash' ? '5% خصم' : r.effectiveRate + '%'}</td>
+            <td><strong>${formatEGP(r.totalAmount)}</strong></td>
+            <td><button class="plan-select-btn ${isActive?'selected':''}" onclick="selectPlan('${p.id}')">
+              ${isActive ? '<i class="fas fa-check"></i>' : 'اختر'}
+            </button></td>
+          </tr>
+        `;
+      }).join('');
+
+      // Breakdown bars
+      const bars = [
+        { label: 'سعر السيارة', val: price, color: '#457b9d' },
+        { label: 'المقدم',      val: result.downAmt, color: '#2a9d8f' },
+        { label: isCash ? 'الخصم' : 'الفائدة', val: isCash ? result.discount : result.totalInterest, color: isCash ? '#2a9d8f' : '#e63946' },
+        { label: 'الإجمالي',   val: result.totalAmount, color: '#1d1d1d' },
+      ];
+      const maxVal = Math.max(...bars.map(b => b.val));
+      document.getElementById('breakdownBars').innerHTML = bars.map(b => `
+        <div class="bb-row">
+          <span class="bb-label">${b.label}</span>
+          <div class="bb-track">
+            <div class="bb-fill" style="width:${(b.val/maxVal)*100}%;background:${b.color}"></div>
+          </div>
+          <span class="bb-val">${formatEGP(b.val)}</span>
+        </div>
+      `).join('');
+
+      // Update checkout link
+      const params = new URLSearchParams({ price, downPct, plan: selectedPlan });
+      document.getElementById('checkoutLink').href = `checkout.html?${params}`;
+    }
+
+    buildPills();
+    recalc();
+  </script>
+</body>
+</html>
